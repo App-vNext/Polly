@@ -31,7 +31,7 @@
       "rollForward": false
     },
     "dotnet-stryker": {
-      "version": "5.1.0",
+      "version": "5.2.0",
       "commands": [
         "dotnet-stryker"
       ],
