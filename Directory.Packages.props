@@ -28,7 +28,8 @@
     <PackageVersion Include="Polly.Extensions" Version="8.9.1" />
     <PackageVersion Include="Polly.RateLimiting" Version="8.9.1" />
     <PackageVersion Include="Polly.Testing" Version="8.9.1" />
-    <PackageVersion Include="Refit.HttpClientFactory" Version="16.4.0" />
+    <PackageVersion Include="Refit.HttpClientFactory" Version="17.1.0" />
+    <PackageVersion Include="Refit.HttpClientFactory.Reflection" Version="17.1.0" />
     <PackageVersion Include="RestSharp" Version="114.1.0" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
