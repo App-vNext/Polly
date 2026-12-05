@@ -8,12 +8,16 @@ namespace Polly.Utils;
 internal static class ValidationHelper
 {
     // Workaround for https://github.com/dotnet/runtime/issues/110917
+#if NET10_0_OR_GREATER
+    private static readonly Lock ValidatorLock = new();
+#else
     private static readonly object ValidatorLock = new();
+#endif
 
     public static string[]? GetMemberName(this ValidationContext? validationContext) =>
 #pragma warning disable S1168 // Empty arrays and collections should be returned instead of null
         validationContext?.MemberName is { } memberName
-            ? new[] { memberName }
+            ? [memberName]
             : null;
 #pragma warning restore S1168 // Empty arrays and collections should be returned instead of null
 

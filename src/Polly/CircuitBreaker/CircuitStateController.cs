@@ -6,7 +6,12 @@ internal abstract class CircuitStateController<TResult> : ICircuitController<TRe
     protected readonly Action<DelegateResult<TResult>, CircuitState, TimeSpan, Context> OnBreak;
     protected readonly Action<Context> OnReset;
     protected readonly Action OnHalfOpen;
+
+#if NET9_0_OR_GREATER
+    protected readonly Lock Lock = new();
+#else
     protected readonly object Lock = new();
+#endif
 
     protected long BlockedTill;
     protected CircuitState InternalCircuitState;

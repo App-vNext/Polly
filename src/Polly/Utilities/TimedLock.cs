@@ -1,4 +1,10 @@
 ﻿#nullable enable
+
+#if !NET10_0_OR_GREATER
+#pragma warning disable SA1121 // Use built-in type alias
+using Lock = System.Object;
+#endif
+
 namespace Polly.Utilities;
 
 // Adapted from the link below, with slight modifications.
@@ -23,13 +29,17 @@ internal readonly struct TimedLock : IDisposable
     private static readonly TimeSpan LockTimeout = TimeSpan.FromMilliseconds(int.MaxValue);
 #endif
 
-    public static TimedLock Lock(object o) =>
+    public static TimedLock Lock(Lock o) =>
         Lock(o, LockTimeout);
 
-    private static TimedLock Lock(object o, TimeSpan timeout)
+    private static TimedLock Lock(Lock o, TimeSpan timeout)
     {
         var tl = new TimedLock(o);
+#if NET10_0_OR_GREATER
+        if (!o.TryEnter(timeout))
+#else
         if (!Monitor.TryEnter(o, timeout))
+#endif
         {
 #if DEBUG
 #pragma warning disable S3234 // "GC.SuppressFinalize" should not be invoked for types without destructors
@@ -46,19 +56,23 @@ internal readonly struct TimedLock : IDisposable
         return tl;
     }
 #if DEBUG
-    private TimedLock(object o)
+    private TimedLock(Lock o)
     {
         _target = o;
         _leakDetector = new Sentinel();
     }
 #else
-    private TimedLock(object o) => _target = o;
+    private TimedLock(Lock o) => _target = o;
 #endif
-    private readonly object _target;
+    private readonly Lock _target;
 
     public void Dispose()
     {
+#if NET10_0_OR_GREATER
+        _target.Exit();
+#else
         Monitor.Exit(_target);
+#endif
 
         // It's a bad error if someone forgets to call Dispose,
         // so in Debug builds, we put a finalizer in to detect
