@@ -85,7 +85,12 @@ public class CircuitStateControllerTests
         Task closeTask;
 
         // act
+#if NET10_0_OR_GREATER
+        Lock @lock = (Lock)syncRoot;
+        @lock.Enter();
+#else
         Monitor.Enter(syncRoot);
+#endif
 
         try
         {
@@ -105,7 +110,11 @@ public class CircuitStateControllerTests
         }
         finally
         {
+#if NET10_0_OR_GREATER
+            @lock.Exit();
+#else
             Monitor.Exit(syncRoot);
+#endif
         }
 
         await closeTask;

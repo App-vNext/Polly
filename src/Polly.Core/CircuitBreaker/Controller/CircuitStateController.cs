@@ -7,7 +7,11 @@ namespace Polly.CircuitBreaker;
 /// </summary>
 internal sealed class CircuitStateController<T> : IDisposable
 {
+#if NET10_0_OR_GREATER
+    private readonly Lock _lock = new();
+#else
     private readonly object _lock = new();
+#endif
     private readonly ScheduledTaskExecutor _executor = new();
     private readonly Func<OnCircuitOpenedArguments<T>, ValueTask>? _onOpened;
     private readonly Func<OnCircuitClosedArguments<T>, ValueTask>? _onClosed;
