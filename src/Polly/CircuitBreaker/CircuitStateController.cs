@@ -7,7 +7,7 @@ internal abstract class CircuitStateController<TResult> : ICircuitController<TRe
     protected readonly Action<Context> OnReset;
     protected readonly Action OnHalfOpen;
 
-#if NET9_0_OR_GREATER
+#if NET10_0_OR_GREATER
     protected readonly Lock Lock = new();
 #else
     protected readonly object Lock = new();
