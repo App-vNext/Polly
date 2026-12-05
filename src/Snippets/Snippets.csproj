@@ -31,6 +31,7 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="Refit.HttpClientFactory" />
+    <PackageReference Include="Refit.HttpClientFactory.Reflection" />
     <PackageReference Include="RestSharp" />
     <PackageReference Include="xunit.v3.assert" />
   </ItemGroup>
