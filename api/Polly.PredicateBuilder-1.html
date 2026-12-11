@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Polly_PredicateBuilder_1" data-uid="Polly.PredicateBuilder`1" class="text-break">
-Class PredicateBuilder&lt;TResult&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L7"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class PredicateBuilder&lt;TResult&gt;</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L7"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -165,11 +172,11 @@ Class PredicateBuilder&lt;TResult&gt;  <a class="header-action link-secondary" t
 </h2>
 
 
-  <a id="Polly_PredicateBuilder_1_Build_" data-uid="Polly.PredicateBuilder`1.Build*"></a>
+  <a id="Polly_PredicateBuilder_1_Build_" data-uid="Polly.PredicateBuilder`1.Build*" data-overload></a>
 
   <h3 id="Polly_PredicateBuilder_1_Build" data-uid="Polly.PredicateBuilder`1.Build">
-  Build()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L126"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Build()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L126"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Builds the predicate.</p>
@@ -209,11 +216,101 @@ manually as a delegate.</p>
 
 
 
-  <a id="Polly_PredicateBuilder_1_HandleInner_" data-uid="Polly.PredicateBuilder`1.HandleInner*"></a>
+  <a id="Polly_PredicateBuilder_1_Handle_" data-uid="Polly.PredicateBuilder`1.Handle*" data-overload></a>
+
+  <h3 id="Polly_PredicateBuilder_1_Handle__1" data-uid="Polly.PredicateBuilder`1.Handle``1">
+    <span dir="auto">Handle&lt;TException&gt;()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L16"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Adds a predicate for handling exceptions of the specified type.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PredicateBuilder&lt;TResult&gt; Handle&lt;TException&gt;() where TException : Exception</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder</a>&lt;TResult&gt;</dt>
+    <dd><p>The same instance of the <a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder&lt;TResult&gt;</a> for chaining.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>TException</code></dt>
+    <dd><p>The type of the exception to handle.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+  <a id="Polly_PredicateBuilder_1_Handle_" data-uid="Polly.PredicateBuilder`1.Handle*" data-overload></a>
+
+  <h3 id="Polly_PredicateBuilder_1_Handle__1_System_Func___0_System_Boolean__" data-uid="Polly.PredicateBuilder`1.Handle``1(System.Func{``0,System.Boolean})">
+    <span dir="auto">Handle&lt;TException&gt;(Func&lt;TException, bool&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Adds a predicate for handling exceptions of the specified type.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PredicateBuilder&lt;TResult&gt; Handle&lt;TException&gt;(Func&lt;TException, bool&gt; predicate) where TException : Exception</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>predicate</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;TException, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</dt>
+    <dd><p>The predicate function to use for handling the exception.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder</a>&lt;TResult&gt;</dt>
+    <dd><p>The same instance of the <a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder&lt;TResult&gt;</a> for chaining.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>TException</code></dt>
+    <dd><p>The type of the exception to handle.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>Thrown when the <code class="paramref">predicate</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Polly_PredicateBuilder_1_HandleInner_" data-uid="Polly.PredicateBuilder`1.HandleInner*" data-overload></a>
 
   <h3 id="Polly_PredicateBuilder_1_HandleInner__1" data-uid="Polly.PredicateBuilder`1.HandleInner``1">
-  HandleInner&lt;TException&gt;()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L43"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">HandleInner&lt;TException&gt;()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L43"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds a predicate for handling inner exceptions of the specified type.</p>
@@ -252,11 +349,11 @@ an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception
 
 
 
-  <a id="Polly_PredicateBuilder_1_HandleInner_" data-uid="Polly.PredicateBuilder`1.HandleInner*"></a>
+  <a id="Polly_PredicateBuilder_1_HandleInner_" data-uid="Polly.PredicateBuilder`1.HandleInner*" data-overload></a>
 
   <h3 id="Polly_PredicateBuilder_1_HandleInner__1_System_Func___0_System_Boolean__" data-uid="Polly.PredicateBuilder`1.HandleInner``1(System.Func{``0,System.Boolean})">
-  HandleInner&lt;TException&gt;(Func&lt;TException, bool&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L57"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">HandleInner&lt;TException&gt;(Func&lt;TException, bool&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L57"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds a predicate for handling inner exceptions of the specified type.</p>
@@ -307,50 +404,11 @@ an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception
 
 
 
-  <a id="Polly_PredicateBuilder_1_HandleResult_" data-uid="Polly.PredicateBuilder`1.HandleResult*"></a>
-
-  <h3 id="Polly_PredicateBuilder_1_HandleResult_System_Func__0_System_Boolean__" data-uid="Polly.PredicateBuilder`1.HandleResult(System.Func{`0,System.Boolean})">
-  HandleResult(Func&lt;TResult, bool&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L100"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Adds a predicate for handling results.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public PredicateBuilder&lt;TResult&gt; HandleResult(Func&lt;TResult, bool&gt; predicate)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>predicate</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;TResult, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</dt>
-    <dd><p>The predicate function to use for handling the result.</p>
-</dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder</a>&lt;TResult&gt;</dt>
-    <dd><p>The same instance of the <a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder&lt;TResult&gt;</a> for chaining.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-
-  <a id="Polly_PredicateBuilder_1_HandleResult_" data-uid="Polly.PredicateBuilder`1.HandleResult*"></a>
+  <a id="Polly_PredicateBuilder_1_HandleResult_" data-uid="Polly.PredicateBuilder`1.HandleResult*" data-overload></a>
 
   <h3 id="Polly_PredicateBuilder_1_HandleResult__0_System_Collections_Generic_IEqualityComparer__0__" data-uid="Polly.PredicateBuilder`1.HandleResult(`0,System.Collections.Generic.IEqualityComparer{`0})">
-  HandleResult(TResult, IEqualityComparer&lt;TResult&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L109"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">HandleResult(TResult, IEqualityComparer&lt;TResult&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L109"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds a predicate for handling results with a specific value.</p>
@@ -388,64 +446,25 @@ an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception
 
 
 
-  <a id="Polly_PredicateBuilder_1_Handle_" data-uid="Polly.PredicateBuilder`1.Handle*"></a>
+  <a id="Polly_PredicateBuilder_1_HandleResult_" data-uid="Polly.PredicateBuilder`1.HandleResult*" data-overload></a>
 
-  <h3 id="Polly_PredicateBuilder_1_Handle__1" data-uid="Polly.PredicateBuilder`1.Handle``1">
-  Handle&lt;TException&gt;()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L16"><i class="bi bi-code-slash"></i></a>
+  <h3 id="Polly_PredicateBuilder_1_HandleResult_System_Func__0_System_Boolean__" data-uid="Polly.PredicateBuilder`1.HandleResult(System.Func{`0,System.Boolean})">
+    <span dir="auto">HandleResult(Func&lt;TResult, bool&gt;)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L100"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Adds a predicate for handling exceptions of the specified type.</p>
+  <div class="markdown level1 summary"><p>Adds a predicate for handling results.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public PredicateBuilder&lt;TResult&gt; Handle&lt;TException&gt;() where TException : Exception</code></pre>
-  </div>
-
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder</a>&lt;TResult&gt;</dt>
-    <dd><p>The same instance of the <a class="xref" href="Polly.PredicateBuilder-1.html">PredicateBuilder&lt;TResult&gt;</a> for chaining.</p>
-</dd>
-  </dl>
-
-  <h4 class="section">Type Parameters</h4>
-  <dl class="parameters">
-    <dt><code>TException</code></dt>
-    <dd><p>The type of the exception to handle.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-
-
-
-  <a id="Polly_PredicateBuilder_1_Handle_" data-uid="Polly.PredicateBuilder`1.Handle*"></a>
-
-  <h3 id="Polly_PredicateBuilder_1_Handle__1_System_Func___0_System_Boolean__" data-uid="Polly.PredicateBuilder`1.Handle``1(System.Func{``0,System.Boolean})">
-  Handle&lt;TException&gt;(Func&lt;TException, bool&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/PredicateBuilder.TResult.cs/#L26"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Adds a predicate for handling exceptions of the specified type.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public PredicateBuilder&lt;TResult&gt; Handle&lt;TException&gt;(Func&lt;TException, bool&gt; predicate) where TException : Exception</code></pre>
+    <pre><code class="lang-csharp hljs">public PredicateBuilder&lt;TResult&gt; HandleResult(Func&lt;TResult, bool&gt; predicate)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
-    <dt><code>predicate</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;TException, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</dt>
-    <dd><p>The predicate function to use for handling the exception.</p>
+    <dt><code>predicate</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;TResult, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</dt>
+    <dd><p>The predicate function to use for handling the result.</p>
 </dd>
   </dl>
 
@@ -456,12 +475,6 @@ an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception
 </dd>
   </dl>
 
-  <h4 class="section">Type Parameters</h4>
-  <dl class="parameters">
-    <dt><code>TException</code></dt>
-    <dd><p>The type of the exception to handle.</p>
-</dd>
-  </dl>
 
 
 
@@ -469,12 +482,6 @@ an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception
 
 
 
-  <h4 class="section">Exceptions</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
-    <dd><p>Thrown when the <code class="paramref">predicate</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
-</dd>
-  </dl>
 
 
 

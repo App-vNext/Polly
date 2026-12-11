@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -89,7 +95,8 @@
 
 
   <h1 id="Polly_Outcome" data-uid="Polly.Outcome" class="text-break">
-Class Outcome  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L6"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class Outcome</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L6"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -153,62 +160,11 @@ Class Outcome  <a class="header-action link-secondary" title="View source" href=
 </h2>
 
 
-  <a id="Polly_Outcome_FromExceptionAsValueTask_" data-uid="Polly.Outcome.FromExceptionAsValueTask*"></a>
-
-  <h3 id="Polly_Outcome_FromExceptionAsValueTask__1_System_Exception_" data-uid="Polly.Outcome.FromExceptionAsValueTask``1(System.Exception)">
-  FromExceptionAsValueTask&lt;TResult&gt;(Exception)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L45"><i class="bi bi-code-slash"></i></a>
-  </h3>
-
-  <div class="markdown level1 summary"><p>Returns a <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a> with the given <code class="paramref">exception</code> wrapped as <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask&lt;TResult&gt;</a>.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static ValueTask&lt;Outcome&lt;TResult&gt;&gt; FromExceptionAsValueTask&lt;TResult&gt;(Exception exception)</code></pre>
-  </div>
-
-  <h4 class="section">Parameters</h4>
-  <dl class="parameters">
-    <dt><code>exception</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception">Exception</a></dt>
-    <dd><p>The exception.</p>
-</dd>
-  </dl>
-
-  <h4 class="section">Returns</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Polly.Outcome-1.html">Outcome</a>&lt;TResult&gt;&gt;</dt>
-    <dd><p>A completed <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask&lt;TResult&gt;</a> that produces <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a>.</p>
-</dd>
-  </dl>
-
-  <h4 class="section">Type Parameters</h4>
-  <dl class="parameters">
-    <dt><code>TResult</code></dt>
-    <dd><p>The type of the result.</p>
-</dd>
-  </dl>
-
-
-
-
-
-
-
-  <h4 class="section">Exceptions</h4>
-  <dl class="parameters">
-    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
-    <dd><p>Thrown when <code class="paramref">exception</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
-</dd>
-  </dl>
-
-
-
-  <a id="Polly_Outcome_FromException_" data-uid="Polly.Outcome.FromException*"></a>
+  <a id="Polly_Outcome_FromException_" data-uid="Polly.Outcome.FromException*" data-overload></a>
 
   <h3 id="Polly_Outcome_FromException__1_System_Exception_" data-uid="Polly.Outcome.FromException``1(System.Exception)">
-  FromException&lt;TResult&gt;(Exception)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L31"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">FromException&lt;TResult&gt;(Exception)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L31"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a> with the given <code class="paramref">exception</code>.</p>
@@ -255,25 +211,25 @@ Class Outcome  <a class="header-action link-secondary" title="View source" href=
 
 
 
-  <a id="Polly_Outcome_FromResultAsValueTask_" data-uid="Polly.Outcome.FromResultAsValueTask*"></a>
+  <a id="Polly_Outcome_FromExceptionAsValueTask_" data-uid="Polly.Outcome.FromExceptionAsValueTask*" data-overload></a>
 
-  <h3 id="Polly_Outcome_FromResultAsValueTask__1___0_" data-uid="Polly.Outcome.FromResultAsValueTask``1(``0)">
-  FromResultAsValueTask&lt;TResult&gt;(TResult)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L22"><i class="bi bi-code-slash"></i></a>
+  <h3 id="Polly_Outcome_FromExceptionAsValueTask__1_System_Exception_" data-uid="Polly.Outcome.FromExceptionAsValueTask``1(System.Exception)">
+    <span dir="auto">FromExceptionAsValueTask&lt;TResult&gt;(Exception)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Returns a <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a> with the given <code class="paramref">value</code> wrapped as <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask&lt;TResult&gt;</a>.</p>
+  <div class="markdown level1 summary"><p>Returns a <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a> with the given <code class="paramref">exception</code> wrapped as <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask&lt;TResult&gt;</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public static ValueTask&lt;Outcome&lt;TResult&gt;&gt; FromResultAsValueTask&lt;TResult&gt;(TResult value)</code></pre>
+    <pre><code class="lang-csharp hljs">public static ValueTask&lt;Outcome&lt;TResult&gt;&gt; FromExceptionAsValueTask&lt;TResult&gt;(Exception exception)</code></pre>
   </div>
 
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
-    <dt><code>value</code> <span class="xref">TResult</span></dt>
-    <dd><p>The result value.</p>
+    <dt><code>exception</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception">Exception</a></dt>
+    <dd><p>The exception.</p>
 </dd>
   </dl>
 
@@ -297,14 +253,20 @@ Class Outcome  <a class="header-action link-secondary" title="View source" href=
 
 
 
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>Thrown when <code class="paramref">exception</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
 
 
 
-  <a id="Polly_Outcome_FromResult_" data-uid="Polly.Outcome.FromResult*"></a>
+  <a id="Polly_Outcome_FromResult_" data-uid="Polly.Outcome.FromResult*" data-overload></a>
 
   <h3 id="Polly_Outcome_FromResult__1___0_" data-uid="Polly.Outcome.FromResult``1(``0)">
-  FromResult&lt;TResult&gt;(TResult?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L14"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">FromResult&lt;TResult&gt;(TResult?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L14"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a> with the given <code class="paramref">value</code>.</p>
@@ -326,6 +288,51 @@ Class Outcome  <a class="header-action link-secondary" title="View source" href=
   <dl class="parameters">
     <dt><a class="xref" href="Polly.Outcome-1.html">Outcome</a>&lt;TResult&gt;</dt>
     <dd><p>An instance of <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>TResult</code></dt>
+    <dd><p>The type of the result.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+  <a id="Polly_Outcome_FromResultAsValueTask_" data-uid="Polly.Outcome.FromResultAsValueTask*" data-overload></a>
+
+  <h3 id="Polly_Outcome_FromResultAsValueTask__1___0_" data-uid="Polly.Outcome.FromResultAsValueTask``1(``0)">
+    <span dir="auto">FromResultAsValueTask&lt;TResult&gt;(TResult)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Outcome.cs/#L22"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a> with the given <code class="paramref">value</code> wrapped as <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask&lt;TResult&gt;</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static ValueTask&lt;Outcome&lt;TResult&gt;&gt; FromResultAsValueTask&lt;TResult&gt;(TResult value)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <span class="xref">TResult</span></dt>
+    <dd><p>The result value.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Polly.Outcome-1.html">Outcome</a>&lt;TResult&gt;&gt;</dt>
+    <dd><p>A completed <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask&lt;TResult&gt;</a> that produces <a class="xref" href="Polly.Outcome-1.html">Outcome&lt;TResult&gt;</a>.</p>
 </dd>
   </dl>
 
