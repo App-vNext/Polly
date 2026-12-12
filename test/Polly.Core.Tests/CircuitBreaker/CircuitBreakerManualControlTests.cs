@@ -123,4 +123,87 @@ public class CircuitBreakerManualControlTests
         isolateCalled.ShouldBeTrue();
         resetCalled.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task CloseAsync_WhileIsolating_LeavesCircuitClosed()
+    {
+        var cancellationToken = TestCancellation.Token;
+        var control = new CircuitBreakerManualControl();
+        var isolateEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseIsolate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var breakerIsolated = false;
+
+        using var reg = control.Initialize(
+            async _ =>
+            {
+                isolateEntered.TrySetResult(true);
+                await releaseIsolate.Task;
+                breakerIsolated = true;
+            },
+            _ =>
+            {
+                breakerIsolated = false;
+                return Task.CompletedTask;
+            });
+
+        var isolate = control.IsolateAsync(cancellationToken);
+        await isolateEntered.Task;
+
+        // Close is requested after Isolate, so the circuit must end up closed, whichever
+        // order the two calls apply their callbacks in.
+        var close = control.CloseAsync(cancellationToken);
+        releaseIsolate.SetResult(true);
+        await isolate;
+        await close;
+
+        breakerIsolated.ShouldBeFalse();
+        IsolatesNewCircuitBreakers(control).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Initialize_WhenClosedWhileIsolating_LeavesCircuitClosed()
+    {
+        var control = new CircuitBreakerManualControl(isIsolated: true);
+        var breakerIsolated = false;
+        var closed = false;
+
+        using var reg = control.Initialize(
+            _ =>
+            {
+                // Simulate CloseAsync running concurrently, after Initialize has decided to isolate
+                // but before the isolation lands.
+                if (!closed)
+                {
+                    closed = true;
+                    control.CloseAsync(TestCancellation.Token).GetAwaiter().GetResult();
+                }
+
+                breakerIsolated = true;
+                return Task.CompletedTask;
+            },
+            _ =>
+            {
+                breakerIsolated = false;
+                return Task.CompletedTask;
+            });
+
+        closed.ShouldBeTrue();
+        breakerIsolated.ShouldBeFalse();
+        IsolatesNewCircuitBreakers(control).ShouldBeFalse();
+    }
+
+    private static bool IsolatesNewCircuitBreakers(CircuitBreakerManualControl control)
+    {
+        var isolated = false;
+
+        using var reg = control.Initialize(
+            _ =>
+            {
+                isolated = true;
+                return Task.CompletedTask;
+            },
+            _ => Task.CompletedTask);
+
+        return isolated;
+    }
 }

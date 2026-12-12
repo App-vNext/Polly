@@ -6,11 +6,18 @@ namespace Polly.CircuitBreaker;
 /// <remarks>
 /// The instance of this class can be reused across multiple circuit breakers.
 /// </remarks>
+#pragma warning disable CA1001 // The semaphore never allocates a wait handle, so it does not need to be disposed
 public sealed class CircuitBreakerManualControl
+#pragma warning restore CA1001
 {
     private readonly object _lock = new();
     private readonly HashSet<Func<ResilienceContext, Task>> _onIsolate = [];
     private readonly HashSet<Func<ResilienceContext, Task>> _onReset = [];
+
+    // Serializes IsolateAsync and CloseAsync so that each one applies its state to every
+    // circuit breaker before the next one starts. Otherwise the callbacks of concurrent calls
+    // interleave, and the circuit breakers can end up in a different state to _isolated.
+    private readonly SemaphoreSlim _commandLock = new(1, 1);
     private bool _isolated;
 
     /// <summary>
@@ -43,6 +50,25 @@ public sealed class CircuitBreakerManualControl
         {
             var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
             onIsolate(context).GetAwaiter().GetResult();
+
+            // A command that ran while we were isolating has already been applied to this circuit breaker,
+            // possibly before the isolation above. Re-apply the current state until it is the one we last applied.
+            // Waiting for the command lock instead would block, and this runs synchronously while a pipeline is built.
+            while (true)
+            {
+                lock (_lock)
+                {
+                    if (_isolated == isolated)
+                    {
+                        break;
+                    }
+
+                    isolated = _isolated;
+                }
+
+                var callback = isolated ? onIsolate : onReset;
+                callback(context).GetAwaiter().GetResult();
+            }
         }
 
         return new RegistrationDisposable(this, onIsolate, onReset);
@@ -63,29 +89,7 @@ public sealed class CircuitBreakerManualControl
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The instance of <see cref="Task"/> that represents the asynchronous execution.</returns>
     /// <exception cref="ObjectDisposedException">Thrown when calling this method after this object is disposed.</exception>
-    public async Task IsolateAsync(CancellationToken cancellationToken = default)
-    {
-        Func<ResilienceContext, Task>[] callbacks;
-        lock (_lock)
-        {
-            callbacks = [.. _onIsolate];
-            _isolated = true;
-        }
-
-        var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
-
-        try
-        {
-            foreach (var action in callbacks)
-            {
-                await action(context).ConfigureAwait(context.ContinueOnCapturedContext);
-            }
-        }
-        finally
-        {
-            ResilienceContextPool.Shared.Return(context);
-        }
-    }
+    public Task IsolateAsync(CancellationToken cancellationToken = default) => ApplyAsync(isolate: true, cancellationToken);
 
     /// <summary>
     /// Closes the circuit, and resets any statistics controlling automated circuit-breaking.
@@ -93,27 +97,38 @@ public sealed class CircuitBreakerManualControl
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The instance of <see cref="Task"/> that represents the asynchronous execution.</returns>
     /// <exception cref="ObjectDisposedException">Thrown when calling this method after this object is disposed.</exception>
-    public async Task CloseAsync(CancellationToken cancellationToken = default)
-    {
-        Func<ResilienceContext, Task>[] callbacks;
-        lock (_lock)
-        {
-            callbacks = [.. _onReset];
-            _isolated = false;
-        }
+    public Task CloseAsync(CancellationToken cancellationToken = default) => ApplyAsync(isolate: false, cancellationToken);
 
-        var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
+    private async Task ApplyAsync(bool isolate, CancellationToken cancellationToken)
+    {
+        await _commandLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            foreach (var action in callbacks)
+            Func<ResilienceContext, Task>[] callbacks;
+            lock (_lock)
             {
-                await action(context).ConfigureAwait(context.ContinueOnCapturedContext);
+                callbacks = isolate ? [.. _onIsolate] : [.. _onReset];
+                _isolated = isolate;
+            }
+
+            var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
+
+            try
+            {
+                foreach (var action in callbacks)
+                {
+                    await action(context).ConfigureAwait(context.ContinueOnCapturedContext);
+                }
+            }
+            finally
+            {
+                ResilienceContextPool.Shared.Return(context);
             }
         }
         finally
         {
-            ResilienceContextPool.Shared.Return(context);
+            _commandLock.Release();
         }
     }
 
