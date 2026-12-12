@@ -192,6 +192,45 @@ public class CircuitBreakerManualControlTests
         IsolatesNewCircuitBreakers(control).ShouldBeFalse();
     }
 
+    [Fact]
+    public void Initialize_WhenStateChangesRepeatedlyWhileApplying_ConvergesToControlState()
+    {
+        var cancellationToken = TestCancellation.Token;
+        var control = new CircuitBreakerManualControl(isIsolated: true);
+        var breakerIsolated = false;
+        var isolateCalls = 0;
+        var resetCalls = 0;
+
+        using var reg = control.Initialize(
+            _ =>
+            {
+                // The control is closed while Initialize is isolating...
+                if (++isolateCalls == 1)
+                {
+                    control.CloseAsync(cancellationToken).GetAwaiter().GetResult();
+                }
+
+                breakerIsolated = true;
+                return Task.CompletedTask;
+            },
+            _ =>
+            {
+                // ...and isolated again while Initialize is re-applying the close.
+                if (++resetCalls == 2)
+                {
+                    control.IsolateAsync(cancellationToken).GetAwaiter().GetResult();
+                }
+
+                breakerIsolated = false;
+                return Task.CompletedTask;
+            });
+
+        isolateCalls.ShouldBe(3);
+        resetCalls.ShouldBe(2);
+        breakerIsolated.ShouldBeTrue();
+        IsolatesNewCircuitBreakers(control).ShouldBeTrue();
+    }
+
     private static bool IsolatesNewCircuitBreakers(CircuitBreakerManualControl control)
     {
         var isolated = false;
