@@ -43,7 +43,7 @@ public sealed class CircuitBreakerManualControl
         {
             // A command that runs from here on also applies its state to this circuit breaker, possibly
             // before the isolation below lands, so re-apply the state until it is the one last applied.
-            while (true)
+            do
             {
                 var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
                 try
@@ -54,12 +54,8 @@ public sealed class CircuitBreakerManualControl
                 {
                     ResilienceContextPool.Shared.Return(context);
                 }
-
-                if (!TryGetChangedState(registration, ref isolated))
-                {
-                    break;
-                }
             }
+            while (TryGetChangedState(registration, ref isolated));
         }
 
         return registration;
@@ -106,17 +102,13 @@ public sealed class CircuitBreakerManualControl
 
             foreach (var registration in registrations)
             {
-                while (true)
+                do
                 {
                     var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
                     contexts.Add(context);
                     notifications.Add(registration.Apply(current, context));
-
-                    if (!TryGetChangedState(registration, ref current))
-                    {
-                        break;
-                    }
                 }
+                while (TryGetChangedState(registration, ref current));
             }
         }
 #pragma warning disable CA1031 // Do not catch general exception types
