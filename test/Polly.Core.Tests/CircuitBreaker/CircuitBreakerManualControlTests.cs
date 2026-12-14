@@ -1,4 +1,5 @@
 using Polly.CircuitBreaker;
+using Polly.Telemetry;
 
 namespace Polly.Core.Tests.CircuitBreaker;
 
@@ -188,6 +189,133 @@ public class CircuitBreakerManualControlTests
     }
 
     [Fact]
+    public void CloseAsync_FromTelemetryWhileAnotherCommandWaitsForCircuit_DoesNotDeadlock()
+    {
+        var cancellationToken = TestCancellation.Token;
+        var control = new CircuitBreakerManualControl();
+        var stateProvider = new CircuitBreakerStateProvider();
+        var handled = 0;
+        Task? isolate = null;
+        Task? close = null;
+
+        var pipeline = new ResiliencePipelineBuilder
+        {
+            TelemetryListener = new CallbackTelemetryListener(args =>
+            {
+                if (args is OnCircuitOpenedArguments<object> { IsManual: false } && Interlocked.Exchange(ref handled, 1) == 0)
+                {
+                    // The circuit breaker holds its lock while it reports the automatic transition. Isolate from
+                    // another thread, which has to wait for that lock, and then close from this listener.
+                    var isolating = new Thread(() => isolate = control.IsolateAsync(cancellationToken)) { IsBackground = true };
+                    isolating.Start();
+                    SpinWait.SpinUntil(() => isolate is not null || (isolating.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0);
+
+                    close = control.CloseAsync(cancellationToken);
+                }
+            }),
+        }
+        .AddCircuitBreaker(new() { ManualControl = control, StateProvider = stateProvider, MinimumThroughput = 2, FailureRatio = 1 })
+        .Build();
+
+        // Run on a background thread, so that a deadlock fails the test instead of hanging it.
+        var executing = new Thread(() =>
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                Should.Throw<InvalidOperationException>(() => pipeline.Execute(() => throw new InvalidOperationException()));
+            }
+        })
+        { IsBackground = true };
+
+        executing.Start();
+
+        executing.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        CompletesInTimeAsync(isolate!).GetAwaiter().GetResult().ShouldBeTrue();
+        CompletesInTimeAsync(close!).GetAwaiter().GetResult().ShouldBeTrue();
+
+        var isolated = IsolatesNewCircuitBreakers(control);
+        stateProvider.CircuitState.ShouldBe(isolated ? CircuitState.Isolated : CircuitState.Closed);
+    }
+
+    [Fact]
+    public async Task IsolateAsync_WhenTelemetryBuildsPipelineSharingControl_IsolatesEveryCircuit()
+    {
+        var control = new CircuitBreakerManualControl();
+        var first = new CircuitBreakerStateProvider();
+        var second = new CircuitBreakerStateProvider();
+        var third = new CircuitBreakerStateProvider();
+        var built = 0;
+
+        _ = new ResiliencePipelineBuilder
+        {
+            TelemetryListener = new CallbackTelemetryListener(args =>
+            {
+                // Registers a circuit breaker with the control while the control is isolating the circuit breakers.
+                if (args is OnCircuitOpenedArguments<object> && Interlocked.Exchange(ref built, 1) == 0)
+                {
+                    _ = new ResiliencePipelineBuilder()
+                        .AddCircuitBreaker(new() { ManualControl = control, StateProvider = third })
+                        .Build();
+                }
+            }),
+        }
+        .AddCircuitBreaker(new() { ManualControl = control, StateProvider = first })
+        .Build();
+
+        _ = new ResiliencePipelineBuilder()
+            .AddCircuitBreaker(new() { ManualControl = control, StateProvider = second })
+            .Build();
+
+        (await CompletesInTimeAsync(control.IsolateAsync(TestCancellation.Token))).ShouldBeTrue();
+
+        first.CircuitState.ShouldBe(CircuitState.Isolated);
+        second.CircuitState.ShouldBe(CircuitState.Isolated);
+        third.CircuitState.ShouldBe(CircuitState.Isolated);
+    }
+
+    [Fact]
+    public async Task IsolateAsync_WhenCircuitBreakerThrows_WaitsForStartedNotificationsThenThrows()
+    {
+        var control = new CircuitBreakerManualControl();
+        var notifying = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseNotification = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new CircuitBreakerStateProvider();
+
+        _ = new ResiliencePipelineBuilder()
+            .AddCircuitBreaker(new()
+            {
+                ManualControl = control,
+                StateProvider = first,
+                OnOpened = async _ =>
+                {
+                    notifying.TrySetResult(true);
+                    await releaseNotification.Task;
+                },
+            })
+            .Build();
+
+        _ = new ResiliencePipelineBuilder()
+            .AddCircuitBreaker(new()
+            {
+                ManualControl = control,
+                BreakDurationGenerator = _ => throw new InvalidOperationException("Break duration generator failed."),
+            })
+            .Build();
+
+        var isolate = control.IsolateAsync(TestCancellation.Token);
+        await notifying.Task;
+
+        // The second circuit breaker has already thrown, but the first one's notification is still running.
+        isolate.IsCompleted.ShouldBeFalse();
+
+        releaseNotification.SetResult(true);
+
+        var exception = await Should.ThrowAsync<InvalidOperationException>(isolate);
+        exception.Message.ShouldBe("Break duration generator failed.");
+        first.CircuitState.ShouldBe(CircuitState.Isolated);
+    }
+
+    [Fact]
     public void Initialize_WhenClosedWhileIsolating_LeavesCircuitClosed()
     {
         var control = new CircuitBreakerManualControl(isIsolated: true);
@@ -250,5 +378,10 @@ public class CircuitBreakerManualControlTests
             _ => Task.CompletedTask);
 
         return isolated;
+    }
+
+    private sealed class CallbackTelemetryListener(Action<object?> onEvent) : TelemetryListener
+    {
+        public override void Write<TResult, TArgs>(in TelemetryEventArguments<TResult, TArgs> args) => onEvent(args.Arguments);
     }
 }
