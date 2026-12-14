@@ -43,7 +43,16 @@ public static class ConfigureBuilderContextExtensions
         {
             if (name == changedNamed)
             {
-                source.Cancel();
+                try
+                {
+                    source.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // IOptionsMonitor<T> invokes a snapshot of its listeners, so this listener can still be
+                    // called after a concurrent change notification has reloaded the pipeline and disposed of
+                    // the source. The pipeline is already reloaded, so there is nothing left to do.
+                }
             }
         });
 
