@@ -208,10 +208,12 @@ public class CircuitBreakerManualControlTests
                     // The circuit breaker holds its lock while it reports the automatic transition. Isolate from
                     // another thread, which has to wait for that lock, and then close from this listener.
                     // The thread only stores the task, so nothing can be thrown on it.
-                    var thread = new Thread(() => isolate = control.IsolateAsync(cancellationToken)) { IsBackground = true };
+                    var thread = new Thread(() => Volatile.Write(ref isolate, control.IsolateAsync(cancellationToken))) { IsBackground = true };
                     isolating = thread;
                     thread.Start();
-                    SpinWait.SpinUntil(() => isolate is not null || (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0);
+                    SpinWait.SpinUntil(
+                        () => Volatile.Read(ref isolate) is not null || (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0,
+                        TimeSpan.FromSeconds(10));
 
                     close = control.CloseAsync(cancellationToken);
                 }
@@ -351,40 +353,146 @@ public class CircuitBreakerManualControlTests
     }
 
     [Fact]
-    public void Initialize_WhenClosedWhileIsolating_LeavesCircuitClosed()
+    public async Task Initialize_WhenClosedWhileIsolating_LeavesCircuitClosed()
     {
         var control = new CircuitBreakerManualControl(isIsolated: true);
+        var key = new ResiliencePropertyKey<string>("state");
         var breakerIsolated = false;
+        using var closeStarted = new ManualResetEventSlim();
+        Thread? closing = null;
         Task? close = null;
 
         using var reg = control.Initialize(
-            _ =>
+            context =>
             {
+                context.IsSynchronous.ShouldBeTrue();
+                context.Properties.Set(key, "isolated");
+
                 // Close the control from another thread after Initialize has decided to isolate, but
                 // before the isolation lands. Wait until the close has either finished or is blocked.
-                var closeStarted = new ManualResetEventSlim();
                 var thread = new Thread(() =>
                 {
-                    close = control.CloseAsync(TestCancellation.Token);
+                    Volatile.Write(ref close, control.CloseAsync(TestCancellation.Token));
                     closeStarted.Set();
-                });
+                })
+                {
+                    IsBackground = true,
+                };
 
+                closing = thread;
                 thread.Start();
-                SpinWait.SpinUntil(() => closeStarted.IsSet || (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0);
+                SpinWait.SpinUntil(
+                    () => closeStarted.IsSet || (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0,
+                    TimeSpan.FromSeconds(10));
 
                 breakerIsolated = true;
                 return Task.CompletedTask;
             },
-            _ =>
+            context =>
             {
+                if (context.IsSynchronous)
+                {
+                    context.Properties.TryGetValue(key, out _).ShouldBeFalse();
+                }
+
                 breakerIsolated = false;
                 return Task.CompletedTask;
             });
 
-        SpinWait.SpinUntil(() => close is not null);
-        close!.GetAwaiter().GetResult();
+        closing.ShouldNotBeNull();
+        closing.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        var closeTask = close.ShouldNotBeNull();
+        (await CompletesInTimeAsync(closeTask)).ShouldBeTrue();
 
         breakerIsolated.ShouldBeFalse();
+        IsolatesNewCircuitBreakers(control).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CloseAsync_WhileIsolateIsApplyingFirstBreaker_DoesNotIsolateRemainingBreakers()
+    {
+        var cancellationToken = TestCancellation.Token;
+        var control = new CircuitBreakerManualControl();
+        var first = new CircuitBreakerStateProvider();
+        var second = new CircuitBreakerStateProvider();
+        var secondOpened = false;
+        var closedFromTelemetry = 0;
+        Task? close = null;
+
+        _ = new ResiliencePipelineBuilder
+        {
+            TelemetryListener = new CallbackTelemetryListener(args =>
+            {
+                if (args is OnCircuitOpenedArguments<object> && Interlocked.Exchange(ref closedFromTelemetry, 1) == 0)
+                {
+                    close = control.CloseAsync(cancellationToken);
+                }
+            }),
+        }
+        .AddCircuitBreaker(new() { ManualControl = control, StateProvider = first })
+        .Build();
+
+        _ = new ResiliencePipelineBuilder
+        {
+            TelemetryListener = new CallbackTelemetryListener(args =>
+            {
+                if (args is OnCircuitOpenedArguments<object>)
+                {
+                    secondOpened = true;
+                }
+            }),
+        }
+        .AddCircuitBreaker(new() { ManualControl = control, StateProvider = second })
+        .Build();
+
+        (await CompletesInTimeAsync(control.IsolateAsync(cancellationToken))).ShouldBeTrue();
+        var closeTask = close.ShouldNotBeNull();
+        (await CompletesInTimeAsync(closeTask)).ShouldBeTrue();
+
+        secondOpened.ShouldBeFalse();
+        first.CircuitState.ShouldBe(CircuitState.Closed);
+        second.CircuitState.ShouldBe(CircuitState.Closed);
+        IsolatesNewCircuitBreakers(control).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task IsolateAsync_WhenRegistrationDisposedAndClosedWhileApplying_DoesNotRetryDisposedRegistration()
+    {
+        var cancellationToken = TestCancellation.Token;
+        var control = new CircuitBreakerManualControl();
+        var secondIsolations = 0;
+        var secondIsolated = false;
+        Task? close = null;
+
+        IDisposable? first = null;
+        first = control.Initialize(
+            _ =>
+            {
+                first!.Dispose();
+                close = control.CloseAsync(cancellationToken);
+                return Task.CompletedTask;
+            },
+            _ => throw new ObjectDisposedException("first"));
+
+        using var second = control.Initialize(
+            _ =>
+            {
+                secondIsolations++;
+                secondIsolated = true;
+                return Task.CompletedTask;
+            },
+            _ =>
+            {
+                secondIsolated = false;
+                return Task.CompletedTask;
+            });
+
+        (await CompletesInTimeAsync(control.IsolateAsync(cancellationToken))).ShouldBeTrue();
+        var closeTask = close.ShouldNotBeNull();
+        (await CompletesInTimeAsync(closeTask)).ShouldBeTrue();
+
+        secondIsolations.ShouldBe(0);
+        secondIsolated.ShouldBeFalse();
         IsolatesNewCircuitBreakers(control).ShouldBeFalse();
     }
 

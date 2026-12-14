@@ -41,15 +41,21 @@ public sealed class CircuitBreakerManualControl
         // if the control indicates that circuit breaker should be isolated, we isolate it right away
         if (isolated)
         {
-            var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
-
             // A command that runs from here on also applies its state to this circuit breaker, possibly
             // before the isolation below lands, so re-apply the state until it is the one last applied.
             while (true)
             {
-                registration.Apply(isolated, context).GetAwaiter().GetResult();
+                var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
+                try
+                {
+                    registration.Apply(isolated, context).GetAwaiter().GetResult();
+                }
+                finally
+                {
+                    ResilienceContextPool.Shared.Return(context);
+                }
 
-                if (!TryGetChangedState(ref isolated))
+                if (!TryGetChangedState(registration, ref isolated))
                 {
                     break;
                 }
@@ -96,17 +102,17 @@ public sealed class CircuitBreakerManualControl
 
         try
         {
+            var current = isolate;
+
             foreach (var registration in registrations)
             {
-                var current = isolate;
-
                 while (true)
                 {
                     var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
                     contexts.Add(context);
                     notifications.Add(registration.Apply(current, context));
 
-                    if (!TryGetChangedState(ref current))
+                    if (!TryGetChangedState(registration, ref current))
                     {
                         break;
                     }
@@ -134,7 +140,7 @@ public sealed class CircuitBreakerManualControl
         }
     }
 
-    private bool TryGetChangedState(ref bool isolated)
+    private bool TryGetChangedState(Registration registration, ref bool isolated)
     {
         lock (_lock)
         {
@@ -144,7 +150,7 @@ public sealed class CircuitBreakerManualControl
             }
 
             isolated = _isolated;
-            return true;
+            return _registrations.Contains(registration);
         }
     }
 
