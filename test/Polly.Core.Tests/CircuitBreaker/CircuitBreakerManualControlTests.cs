@@ -195,6 +195,7 @@ public class CircuitBreakerManualControlTests
         var control = new CircuitBreakerManualControl();
         var stateProvider = new CircuitBreakerStateProvider();
         var handled = 0;
+        Thread? isolating = null;
         Task? isolate = null;
         Task? close = null;
 
@@ -206,9 +207,10 @@ public class CircuitBreakerManualControlTests
                 {
                     // The circuit breaker holds its lock while it reports the automatic transition. Isolate from
                     // another thread, which has to wait for that lock, and then close from this listener.
-                    var isolating = new Thread(() => isolate = control.IsolateAsync(cancellationToken)) { IsBackground = true };
-                    isolating.Start();
-                    SpinWait.SpinUntil(() => isolate is not null || (isolating.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0);
+                    var thread = new Thread(() => isolate = control.IsolateAsync(cancellationToken)) { IsBackground = true };
+                    isolating = thread;
+                    thread.Start();
+                    SpinWait.SpinUntil(() => isolate is not null || (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0);
 
                     close = control.CloseAsync(cancellationToken);
                 }
@@ -230,6 +232,8 @@ public class CircuitBreakerManualControlTests
         executing.Start();
 
         executing.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        isolating.ShouldNotBeNull();
+        isolating.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue();
         CompletesInTimeAsync(isolate!).GetAwaiter().GetResult().ShouldBeTrue();
         CompletesInTimeAsync(close!).GetAwaiter().GetResult().ShouldBeTrue();
 
