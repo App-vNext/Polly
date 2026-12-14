@@ -189,7 +189,7 @@ public class CircuitBreakerManualControlTests
     }
 
     [Fact]
-    public void CloseAsync_FromTelemetryWhileAnotherCommandWaitsForCircuit_DoesNotDeadlock()
+    public async Task CloseAsync_FromTelemetryWhileAnotherCommandWaitsForCircuit_DoesNotDeadlock()
     {
         var cancellationToken = TestCancellation.Token;
         var control = new CircuitBreakerManualControl();
@@ -207,6 +207,7 @@ public class CircuitBreakerManualControlTests
                 {
                     // The circuit breaker holds its lock while it reports the automatic transition. Isolate from
                     // another thread, which has to wait for that lock, and then close from this listener.
+                    // The thread only stores the task, so nothing can be thrown on it.
                     var thread = new Thread(() => isolate = control.IsolateAsync(cancellationToken)) { IsBackground = true };
                     isolating = thread;
                     thread.Start();
@@ -219,23 +220,25 @@ public class CircuitBreakerManualControlTests
         .AddCircuitBreaker(new() { ManualControl = control, StateProvider = stateProvider, MinimumThroughput = 2, FailureRatio = 1 })
         .Build();
 
-        // Run on a background thread, so that a deadlock fails the test instead of hanging it.
-        var executing = new Thread(() =>
-        {
-            for (var i = 0; i < 2; i++)
+        // Run on a dedicated thread, so that a deadlock fails the test instead of hanging it, and observe the
+        // task so that a failed assertion fails the test instead of the test host.
+        var executing = Task.Factory.StartNew(
+            () =>
             {
-                Should.Throw<InvalidOperationException>(() => pipeline.Execute(() => throw new InvalidOperationException()));
-            }
-        })
-        { IsBackground = true };
+                for (var i = 0; i < 2; i++)
+                {
+                    Should.Throw<InvalidOperationException>(() => pipeline.Execute(() => throw new InvalidOperationException()));
+                }
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
 
-        executing.Start();
-
-        executing.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        (await CompletesInTimeAsync(executing)).ShouldBeTrue();
         isolating.ShouldNotBeNull();
         isolating.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue();
-        CompletesInTimeAsync(isolate!).GetAwaiter().GetResult().ShouldBeTrue();
-        CompletesInTimeAsync(close!).GetAwaiter().GetResult().ShouldBeTrue();
+        (await CompletesInTimeAsync(isolate!)).ShouldBeTrue();
+        (await CompletesInTimeAsync(close!)).ShouldBeTrue();
 
         var isolated = IsolatesNewCircuitBreakers(control);
         stateProvider.CircuitState.ShouldBe(isolated ? CircuitState.Isolated : CircuitState.Closed);
