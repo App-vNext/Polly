@@ -6,18 +6,15 @@ namespace Polly.CircuitBreaker;
 /// <remarks>
 /// The instance of this class can be reused across multiple circuit breakers.
 /// </remarks>
-#pragma warning disable CA1001 // The semaphore never allocates a wait handle, so it does not need to be disposed
 public sealed class CircuitBreakerManualControl
-#pragma warning restore CA1001
 {
+    // Guards the registered callbacks and _isolated. The callbacks change the state of their circuit
+    // breaker synchronously and return a task for the notifications (OnOpened, OnClosed) that follow,
+    // so they are invoked while holding this lock to make each command apply to every circuit breaker
+    // before the next one starts, while the notifications are awaited after releasing it.
     private readonly object _lock = new();
     private readonly HashSet<Func<ResilienceContext, Task>> _onIsolate = [];
     private readonly HashSet<Func<ResilienceContext, Task>> _onReset = [];
-
-    // Serializes IsolateAsync and CloseAsync so that each one applies its state to every
-    // circuit breaker before the next one starts. Otherwise the callbacks of concurrent calls
-    // interleave, and the circuit breakers can end up in a different state to _isolated.
-    private readonly SemaphoreSlim _commandLock = new(1, 1);
     private bool _isolated;
 
     /// <summary>
@@ -37,39 +34,22 @@ public sealed class CircuitBreakerManualControl
 
     internal IDisposable Initialize(Func<ResilienceContext, Task> onIsolate, Func<ResilienceContext, Task> onReset)
     {
-        bool isolated;
+        Task? isolation = null;
+
         lock (_lock)
         {
             _onIsolate.Add(onIsolate);
             _onReset.Add(onReset);
-            isolated = _isolated;
-        }
 
-        // if the control indicates that circuit breaker should be isolated, we isolate it right away
-        if (isolated)
-        {
-            var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
-            onIsolate(context).GetAwaiter().GetResult();
-
-            // A command that ran while we were isolating has already been applied to this circuit breaker,
-            // possibly before the isolation above. Re-apply the current state until it is the one we last applied.
-            // Waiting for the command lock instead would block, and this runs synchronously while a pipeline is built.
-            while (true)
+            // if the control indicates that circuit breaker should be isolated, we isolate it right away
+            if (_isolated)
             {
-                lock (_lock)
-                {
-                    if (_isolated == isolated)
-                    {
-                        break;
-                    }
-
-                    isolated = _isolated;
-                }
-
-                var callback = isolated ? onIsolate : onReset;
-                callback(context).GetAwaiter().GetResult();
+                var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
+                isolation = onIsolate(context);
             }
         }
+
+        isolation?.GetAwaiter().GetResult();
 
         return new RegistrationDisposable(this, onIsolate, onReset);
     }
@@ -101,34 +81,31 @@ public sealed class CircuitBreakerManualControl
 
     private async Task ApplyAsync(bool isolate, CancellationToken cancellationToken)
     {
-        await _commandLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var contexts = new List<ResilienceContext>();
+        var notifications = new List<Task>();
+
+        lock (_lock)
+        {
+            _isolated = isolate;
+
+            foreach (var action in isolate ? _onIsolate : _onReset)
+            {
+                var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
+                contexts.Add(context);
+                notifications.Add(action(context));
+            }
+        }
 
         try
         {
-            Func<ResilienceContext, Task>[] callbacks;
-            lock (_lock)
-            {
-                callbacks = isolate ? [.. _onIsolate] : [.. _onReset];
-                _isolated = isolate;
-            }
-
-            var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
-
-            try
-            {
-                foreach (var action in callbacks)
-                {
-                    await action(context).ConfigureAwait(context.ContinueOnCapturedContext);
-                }
-            }
-            finally
-            {
-                ResilienceContextPool.Shared.Return(context);
-            }
+            await Task.WhenAll(notifications).ConfigureAwait(false);
         }
         finally
         {
-            _commandLock.Release();
+            foreach (var context in contexts)
+            {
+                ResilienceContextPool.Shared.Return(context);
+            }
         }
     }
 
