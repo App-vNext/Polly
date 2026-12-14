@@ -10,47 +10,46 @@ public sealed class CircuitBreakerManualControl
 {
     private readonly object _lock = new();
     private readonly HashSet<Registration> _registrations = [];
-
-    // Replaced, never mutated, by every command, so that a reference comparison tells whether another
-    // command has run since the state was read.
-    private ControlState _state;
+    private bool _isolated;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CircuitBreakerManualControl"/> class.
     /// </summary>
-    public CircuitBreakerManualControl() => _state = new(isIsolated: false);
+    public CircuitBreakerManualControl()
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CircuitBreakerManualControl"/> class.
     /// </summary>
     /// <param name="isIsolated">Determines whether the circuit breaker is isolated immediately after construction.</param>
-    public CircuitBreakerManualControl(bool isIsolated) => _state = new(isIsolated);
+    public CircuitBreakerManualControl(bool isIsolated) => _isolated = isIsolated;
 
     internal bool IsEmpty => _registrations.Count == 0;
 
     internal IDisposable Initialize(Func<ResilienceContext, Task> onIsolate, Func<ResilienceContext, Task> onReset)
     {
         var registration = new Registration(this, onIsolate, onReset);
-        ControlState state;
+        bool isolated;
 
         lock (_lock)
         {
             _registrations.Add(registration);
-            state = _state;
+            isolated = _isolated;
         }
 
         // if the control indicates that circuit breaker should be isolated, we isolate it right away
-        if (state.IsIsolated)
+        if (isolated)
         {
             var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
 
             // A command that runs from here on also applies its state to this circuit breaker, possibly
-            // before the isolation below lands, so re-apply the current state until no command intervened.
+            // before the isolation below lands, so re-apply the state until it is the one last applied.
             while (true)
             {
-                registration.Apply(state, context).GetAwaiter().GetResult();
+                registration.Apply(isolated, context).GetAwaiter().GetResult();
 
-                if (!TryGetNewerState(ref state))
+                if (!TryGetChangedState(ref isolated))
                 {
                     break;
                 }
@@ -66,7 +65,7 @@ public sealed class CircuitBreakerManualControl
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The instance of <see cref="Task"/> that represents the asynchronous execution.</returns>
     /// <exception cref="ObjectDisposedException">Thrown when calling this method after this object is disposed.</exception>
-    public Task IsolateAsync(CancellationToken cancellationToken = default) => ApplyAsync(new(isIsolated: true), cancellationToken);
+    public Task IsolateAsync(CancellationToken cancellationToken = default) => ApplyAsync(isolate: true, cancellationToken);
 
     /// <summary>
     /// Closes the circuit, and resets any statistics controlling automated circuit-breaking.
@@ -74,15 +73,15 @@ public sealed class CircuitBreakerManualControl
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The instance of <see cref="Task"/> that represents the asynchronous execution.</returns>
     /// <exception cref="ObjectDisposedException">Thrown when calling this method after this object is disposed.</exception>
-    public Task CloseAsync(CancellationToken cancellationToken = default) => ApplyAsync(new(isIsolated: false), cancellationToken);
+    public Task CloseAsync(CancellationToken cancellationToken = default) => ApplyAsync(isolate: false, cancellationToken);
 
-    private async Task ApplyAsync(ControlState state, CancellationToken cancellationToken)
+    private async Task ApplyAsync(bool isolate, CancellationToken cancellationToken)
     {
         Registration[] registrations;
 
         lock (_lock)
         {
-            _state = state;
+            _isolated = isolate;
             registrations = [.. _registrations];
         }
 
@@ -90,7 +89,8 @@ public sealed class CircuitBreakerManualControl
         // (telemetry listeners, break duration generators) synchronously while holding their own locks.
         // Their state changes synchronously; the task only completes once the OnOpened or OnClosed
         // notification has run. A concurrent command can therefore reach a circuit breaker before this
-        // one does, so the current state is re-applied until no command intervened.
+        // one does. After applying a state, check whether the control is still in it, and if not apply the
+        // current one: whichever command reaches a circuit breaker last then leaves it in the control's state.
         var contexts = new List<ResilienceContext>();
         var notifications = new List<Task>();
 
@@ -98,7 +98,7 @@ public sealed class CircuitBreakerManualControl
         {
             foreach (var registration in registrations)
             {
-                var current = state;
+                var current = isolate;
 
                 while (true)
                 {
@@ -106,7 +106,7 @@ public sealed class CircuitBreakerManualControl
                     contexts.Add(context);
                     notifications.Add(registration.Apply(current, context));
 
-                    if (!TryGetNewerState(ref current))
+                    if (!TryGetChangedState(ref current))
                     {
                         break;
                     }
@@ -134,16 +134,16 @@ public sealed class CircuitBreakerManualControl
         }
     }
 
-    private bool TryGetNewerState(ref ControlState state)
+    private bool TryGetChangedState(ref bool isolated)
     {
         lock (_lock)
         {
-            if (_state == state)
+            if (_isolated == isolated)
             {
                 return false;
             }
 
-            state = _state;
+            isolated = _isolated;
             return true;
         }
     }
@@ -156,18 +156,13 @@ public sealed class CircuitBreakerManualControl
         }
     }
 
-    private sealed class ControlState(bool isIsolated)
-    {
-        public bool IsIsolated { get; } = isIsolated;
-    }
-
     private sealed class Registration(CircuitBreakerManualControl owner, Func<ResilienceContext, Task> onIsolate, Func<ResilienceContext, Task> onReset) : IDisposable
     {
         private readonly CircuitBreakerManualControl _owner = owner;
         private readonly Func<ResilienceContext, Task> _onIsolate = onIsolate;
         private readonly Func<ResilienceContext, Task> _onReset = onReset;
 
-        public Task Apply(ControlState state, ResilienceContext context) => state.IsIsolated ? _onIsolate(context) : _onReset(context);
+        public Task Apply(bool isolate, ResilienceContext context) => isolate ? _onIsolate(context) : _onReset(context);
 
         public void Dispose() => _owner.Remove(this);
     }

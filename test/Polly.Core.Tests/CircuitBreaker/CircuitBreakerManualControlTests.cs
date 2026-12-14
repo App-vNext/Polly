@@ -323,6 +323,34 @@ public class CircuitBreakerManualControlTests
     }
 
     [Fact]
+    public async Task IsolateAsync_WhenIsolatedAgainWhileApplying_IsolatesOncePerCommand()
+    {
+        var cancellationToken = TestCancellation.Token;
+        var control = new CircuitBreakerManualControl();
+        Task? overlapping = null;
+        var isolations = 0;
+
+        using var reg = control.Initialize(
+            _ =>
+            {
+                // A second IsolateAsync overlaps the first one, which is still applying its state.
+                if (++isolations == 1)
+                {
+                    overlapping = control.IsolateAsync(cancellationToken);
+                }
+
+                return Task.CompletedTask;
+            },
+            _ => Task.CompletedTask);
+
+        await control.IsolateAsync(cancellationToken);
+        await overlapping!;
+
+        // The control was isolated throughout, so the circuit breaker is not isolated again.
+        isolations.ShouldBe(2);
+    }
+
+    [Fact]
     public void Initialize_WhenClosedWhileIsolating_LeavesCircuitClosed()
     {
         var control = new CircuitBreakerManualControl(isIsolated: true);
