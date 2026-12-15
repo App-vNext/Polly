@@ -9,8 +9,7 @@ namespace Polly.CircuitBreaker;
 public sealed class CircuitBreakerManualControl
 {
     private readonly object _lock = new();
-    private readonly HashSet<Func<ResilienceContext, Task>> _onIsolate = [];
-    private readonly HashSet<Func<ResilienceContext, Task>> _onReset = [];
+    private readonly HashSet<Registration> _registrations = [];
     private bool _isolated;
 
     /// <summary>
@@ -26,35 +25,40 @@ public sealed class CircuitBreakerManualControl
     /// <param name="isIsolated">Determines whether the circuit breaker is isolated immediately after construction.</param>
     public CircuitBreakerManualControl(bool isIsolated) => _isolated = isIsolated;
 
-    internal bool IsEmpty => _onIsolate.Count == 0;
+    internal bool IsEmpty => _registrations.Count == 0;
 
     internal IDisposable Initialize(Func<ResilienceContext, Task> onIsolate, Func<ResilienceContext, Task> onReset)
     {
+        var registration = new Registration(this, onIsolate, onReset);
         bool isolated;
+
         lock (_lock)
         {
-            _onIsolate.Add(onIsolate);
-            _onReset.Add(onReset);
+            _registrations.Add(registration);
             isolated = _isolated;
         }
 
         // if the control indicates that circuit breaker should be isolated, we isolate it right away
         if (isolated)
         {
-            var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
-            onIsolate(context).GetAwaiter().GetResult();
+            // A command that runs from here on also applies its state to this circuit breaker, possibly
+            // before the isolation below lands, so re-apply the state until it is the one last applied.
+            do
+            {
+                var context = ResilienceContextPool.Shared.Get().Initialize<VoidResult>(isSynchronous: true);
+                try
+                {
+                    registration.Apply(isolated, context).GetAwaiter().GetResult();
+                }
+                finally
+                {
+                    ResilienceContextPool.Shared.Return(context);
+                }
+            }
+            while (TryGetChangedState(registration, ref isolated));
         }
 
-        return new RegistrationDisposable(this, onIsolate, onReset);
-    }
-
-    private void Remove(Func<ResilienceContext, Task> onIsolate, Func<ResilienceContext, Task> onReset)
-    {
-        lock (_lock)
-        {
-            _onIsolate.Remove(onIsolate);
-            _onReset.Remove(onReset);
-        }
+        return registration;
     }
 
     /// <summary>
@@ -63,29 +67,7 @@ public sealed class CircuitBreakerManualControl
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The instance of <see cref="Task"/> that represents the asynchronous execution.</returns>
     /// <exception cref="ObjectDisposedException">Thrown when calling this method after this object is disposed.</exception>
-    public async Task IsolateAsync(CancellationToken cancellationToken = default)
-    {
-        Func<ResilienceContext, Task>[] callbacks;
-        lock (_lock)
-        {
-            callbacks = [.. _onIsolate];
-            _isolated = true;
-        }
-
-        var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
-
-        try
-        {
-            foreach (var action in callbacks)
-            {
-                await action(context).ConfigureAwait(context.ContinueOnCapturedContext);
-            }
-        }
-        finally
-        {
-            ResilienceContextPool.Shared.Return(context);
-        }
-    }
+    public Task IsolateAsync(CancellationToken cancellationToken = default) => ApplyAsync(isolate: true, cancellationToken);
 
     /// <summary>
     /// Closes the circuit, and resets any statistics controlling automated circuit-breaking.
@@ -93,36 +75,93 @@ public sealed class CircuitBreakerManualControl
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The instance of <see cref="Task"/> that represents the asynchronous execution.</returns>
     /// <exception cref="ObjectDisposedException">Thrown when calling this method after this object is disposed.</exception>
-    public async Task CloseAsync(CancellationToken cancellationToken = default)
+    public Task CloseAsync(CancellationToken cancellationToken = default) => ApplyAsync(isolate: false, cancellationToken);
+
+    private async Task ApplyAsync(bool isolate, CancellationToken cancellationToken)
     {
-        Func<ResilienceContext, Task>[] callbacks;
+        Registration[] registrations;
+
         lock (_lock)
         {
-            callbacks = [.. _onReset];
-            _isolated = false;
+            _isolated = isolate;
+            registrations = [.. _registrations];
         }
 
-        var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
+        // The circuit breakers are called without holding the lock, because they can run user code
+        // (telemetry listeners, break duration generators) synchronously while holding their own locks.
+        // Their state changes synchronously; the task only completes once the OnOpened or OnClosed
+        // notification has run. A concurrent command can therefore reach a circuit breaker before this
+        // one does. After applying a state, check whether the control is still in it, and if not apply the
+        // current one: whichever command reaches a circuit breaker last then leaves it in the control's state.
+        var contexts = new List<ResilienceContext>();
+        var notifications = new List<Task>();
 
         try
         {
-            foreach (var action in callbacks)
+            var current = isolate;
+
+            foreach (var registration in registrations)
             {
-                await action(context).ConfigureAwait(context.ContinueOnCapturedContext);
+                do
+                {
+                    var context = ResilienceContextPool.Shared.Get(cancellationToken).Initialize<VoidResult>(isSynchronous: false);
+                    contexts.Add(context);
+                    notifications.Add(registration.Apply(current, context));
+                }
+                while (TryGetChangedState(registration, ref current));
             }
+        }
+#pragma warning disable CA1031 // Do not catch general exception types
+        catch (Exception e)
+#pragma warning restore CA1031 // Do not catch general exception types
+        {
+            // Stop at the first circuit breaker that fails, but wait for the notifications already started.
+            notifications.Add(Task.FromException(e));
+        }
+
+        try
+        {
+            await Task.WhenAll(notifications).ConfigureAwait(false);
         }
         finally
         {
-            ResilienceContextPool.Shared.Return(context);
+            foreach (var context in contexts)
+            {
+                ResilienceContextPool.Shared.Return(context);
+            }
         }
     }
 
-    private sealed class RegistrationDisposable(CircuitBreakerManualControl owner, Func<ResilienceContext, Task> onIsolate, Func<ResilienceContext, Task> onReset) : IDisposable
+    private bool TryGetChangedState(Registration registration, ref bool isolated)
+    {
+        lock (_lock)
+        {
+            if (_isolated == isolated)
+            {
+                return false;
+            }
+
+            isolated = _isolated;
+            return _registrations.Contains(registration);
+        }
+    }
+
+    private void Remove(Registration registration)
+    {
+        lock (_lock)
+        {
+            _registrations.Remove(registration);
+        }
+    }
+
+    private sealed class Registration(CircuitBreakerManualControl owner, Func<ResilienceContext, Task> onIsolate, Func<ResilienceContext, Task> onReset) : IDisposable
     {
         private readonly CircuitBreakerManualControl _owner = owner;
         private readonly Func<ResilienceContext, Task> _onIsolate = onIsolate;
         private readonly Func<ResilienceContext, Task> _onReset = onReset;
 
-        public void Dispose() => _owner.Remove(_onIsolate, _onReset);
+        public Task Apply(bool isolate, ResilienceContext context) => isolate ? _onIsolate(context) : _onReset(context);
+
+        public void Dispose() => _owner.Remove(this);
     }
 }
