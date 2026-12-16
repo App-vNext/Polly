@@ -26,6 +26,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
+    permissions:
+      contents: read
+      pull-requests: write # mutato publishes its reports to the pull request's Artifacts tab
+
     strategy:
       fail-fast: false
       matrix:
@@ -50,10 +54,11 @@ jobs:
         persist-credentials: false
         show-progress: false
 
-    - name: Setup .NET 10 SDK
+    - name: Setup .NET SDKs
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
-        dotnet-version: '10.0.x'
+        dotnet-version: |
+          10.0.x
 
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -70,9 +75,19 @@ jobs:
           mutato-history-${{ matrix.name }}-${{ github.ref_name }}-
           mutato-history-${{ matrix.name }}-${{ github.event.repository.default_branch }}-
 
+    # mutato uploads its HTML report as an artifact of the run and links it from the job summary.
+    # A run: step isn't given the token an artifact upload needs, so this hands it to the steps after it.
+    - name: Enable automated report artifact upload
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      with:
+        script: |
+          core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
+          core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
+
     - name: Run mutation tests for ${{ matrix.target }}
       shell: pwsh
       env:
+        GITHUB_TOKEN: ${{ github.token }}
         MUTATION_TARGET: 'MutationTests${{ matrix.target }}'
         MUTATO_CACHE_DIR: ${{ runner.temp }}/mutato-cache
         SKIP_POLLY_ANALYZERS: 'true'
@@ -85,13 +100,6 @@ jobs:
       with:
         path: ${{ runner.temp }}/mutato-cache
         key: mutato-history-${{ matrix.name }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-    - name: Upload Mutation Report
-      if: ${{ !cancelled() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: mutation-report-${{ matrix.name }}
-        path: ./artifacts/mutation-report
 
   mutation-tests:
     needs: [ mutations ]

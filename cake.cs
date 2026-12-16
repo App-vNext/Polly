@@ -397,6 +397,8 @@ Task("MutationTestsTesting")
     .IsDependentOn("__Setup")
     .Does((_) =>
 {
+    // Polly.Testing's config doesn't exclude removing blocks and statements, which is most of what
+    // there is to mutate in it (the Stryker.NET configuration similarly dropped ignore-mutations for it)
     RunMutationTests(File("./src/Polly.Testing/Polly.Testing.csproj"), File("./test/Polly.Testing.Tests/Polly.Testing.Tests.csproj"), File("./.mutato/config.testing.json"));
 });
 
@@ -507,7 +509,9 @@ void RunMutationTests(FilePath target, FilePath testProject, FilePath? config = 
     Information($"Running mutation tests for '{target.GetFilename()}'. Test Project: '{testProject.GetFilename()}'");
 
     // The rest of the configuration is read from .mutato/config.json in the repository root,
-    // unless the target passes a config of its own
+    // unless the target passes a config of its own. Its exclude-operators are the equivalent of
+    // Stryker.NET's ignore-mutations of [block, statement]. With no target framework configured,
+    // mutato tests on the newest .NET target framework that the test project targets.
     var args = new ProcessArgumentBuilder()
         .Append("mutato");
 
@@ -533,12 +537,13 @@ void RunMutationTests(FilePath target, FilePath testProject, FilePath? config = 
         WorkingDirectory = MakeAbsolute(Directory(".")),
     });
 
-    // The report is written even if the score is below the threshold
-    if (System.IO.File.Exists(jsonReport.FullPath))
+    // mutato writes its own section to the GitHub Actions job summary. The report is written
+    // even if the score is below the threshold.
+    if (System.IO.File.Exists(jsonReport.FullPath) &&
+        PublishMutationReport(jsonReport, target.GetDirectory(), moduleName) is { } dashboardUrl &&
+        Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } stepSummary)
     {
-        var report = ReadMutationReport(jsonReport, target.GetDirectory());
-        var dashboardUrl = PublishMutationReport(report, moduleName);
-        WriteMutationSummary(report, moduleName, score, dashboardUrl);
+        AppendAllLinesWithRetry(stepSummary, ["## Mutation Dashboard", string.Empty, $"[View Mutation Report :notebook:]({dashboardUrl})"]);
     }
 
     if (exitCode == 2)
@@ -571,7 +576,7 @@ System.Text.Json.Nodes.JsonObject ReadMutationReport(FilePath path, DirectoryPat
     return report;
 }
 
-string? PublishMutationReport(System.Text.Json.Nodes.JsonObject report, string moduleName)
+string? PublishMutationReport(FilePath jsonReport, DirectoryPath projectDir, string moduleName)
 {
     var apiKey = Environment.GetEnvironmentVariable("STRYKER_DASHBOARD_API_KEY");
 
@@ -579,6 +584,8 @@ string? PublishMutationReport(System.Text.Json.Nodes.JsonObject report, string m
     {
         return null;
     }
+
+    var report = ReadMutationReport(jsonReport, projectDir);
 
     // mutato writes the mutation-testing-elements report schema that the Stryker dashboard accepts
     var projectName = $"github.com/{Environment.GetEnvironmentVariable("GITHUB_REPOSITORY")}";
@@ -593,12 +600,21 @@ string? PublishMutationReport(System.Text.Json.Nodes.JsonObject report, string m
     request.Headers.Add("X-Api-Key", apiKey);
     request.Content = new System.Net.Http.StringContent(report.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
 
-    using var response = client.SendAsync(request).GetAwaiter().GetResult();
-
-    if (!response.IsSuccessStatusCode)
+    // Publishing is best-effort, so the dashboard being unavailable doesn't fail the mutation tests
+    try
     {
-        var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-        Warning($"Failed to publish the mutation report to the dashboard. HTTP {(int)response.StatusCode}: {body}");
+        using var response = client.SendAsync(request).GetAwaiter().GetResult();
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            Warning($"Failed to publish the mutation report to the dashboard. HTTP {(int)response.StatusCode}: {body}");
+            return null;
+        }
+    }
+    catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException)
+    {
+        Warning($"Failed to publish the mutation report to the dashboard: {ex.Message}");
         return null;
     }
 
@@ -606,89 +622,4 @@ string? PublishMutationReport(System.Text.Json.Nodes.JsonObject report, string m
     Information($"Mutation report is available at {dashboardUrl}");
 
     return dashboardUrl;
-}
-
-void WriteMutationSummary(System.Text.Json.Nodes.JsonObject report, string moduleName, int threshold, string? dashboardUrl)
-{
-    var stepSummary = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
-
-    if (string.IsNullOrWhiteSpace(stepSummary))
-    {
-        return;
-    }
-
-    static string Escape(string value) => value.Replace("|", "\\|").Replace("`", "'").ReplaceLineEndings(" ");
-    static string Score(int detected, int undetected)
-        => detected + undetected == 0 ? "N/A" : (detected * 100.0 / (detected + undetected)).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%";
-
-    var rows = new List<string>();
-    var survivors = new List<string>();
-    var totals = new Dictionary<string, int>();
-
-    foreach (var (file, value) in report["files"]!.AsObject().OrderBy((p) => p.Key, StringComparer.Ordinal))
-    {
-        var counts = new Dictionary<string, int>();
-
-        foreach (var mutant in value!["mutants"]!.AsArray())
-        {
-            var status = mutant!["status"]!.GetValue<string>();
-            counts[status] = counts.GetValueOrDefault(status) + 1;
-            totals[status] = totals.GetValueOrDefault(status) + 1;
-
-            if (status is "Survived" or "NoCoverage")
-            {
-                var line = mutant["location"]!["start"]!["line"]!.GetValue<int>();
-                var description = mutant["description"]?.GetValue<string>() ?? mutant["mutatorName"]!.GetValue<string>();
-                survivors.Add($"| `{Escape(file)}:{line}` | {status} | `{Escape(description)}` |");
-            }
-        }
-
-        var killed = counts.GetValueOrDefault("Killed");
-        var timeout = counts.GetValueOrDefault("Timeout");
-        var survived = counts.GetValueOrDefault("Survived");
-        var noCoverage = counts.GetValueOrDefault("NoCoverage");
-
-        if (killed + timeout + survived + noCoverage > 0)
-        {
-            rows.Add($"| {Escape(file)} | {Score(killed + timeout, survived + noCoverage)} | {killed} | {timeout} | {survived} | {noCoverage} |");
-        }
-    }
-
-    var totalDetected = totals.GetValueOrDefault("Killed") + totals.GetValueOrDefault("Timeout");
-    var totalUndetected = totals.GetValueOrDefault("Survived") + totals.GetValueOrDefault("NoCoverage");
-
-    var markdown = new List<string>
-    {
-        $"# Mutation Testing Summary for {moduleName}",
-        string.Empty,
-        $"**Mutation score: {Score(totalDetected, totalUndetected)}** (threshold: {threshold}%)",
-        string.Empty,
-    };
-
-    if (survivors.Count > 0)
-    {
-        markdown.Add("## Undetected Mutants");
-        markdown.Add(string.Empty);
-        markdown.Add("| Location | Status | Mutation |");
-        markdown.Add("| -------- | ------ | -------- |");
-        markdown.AddRange(survivors);
-        markdown.Add(string.Empty);
-    }
-
-    markdown.Add("## Files");
-    markdown.Add(string.Empty);
-    markdown.Add("| File | Score | Killed | Timeout | Survived | No Coverage |");
-    markdown.Add("| ---- | ----: | -----: | ------: | -------: | ----------: |");
-    markdown.AddRange(rows);
-
-    if (!string.IsNullOrWhiteSpace(dashboardUrl))
-    {
-        markdown.Add(string.Empty);
-        markdown.Add("## Mutation Dashboard");
-        markdown.Add(string.Empty);
-        markdown.Add($"[View Mutation Report :notebook:]({dashboardUrl})");
-    }
-
-    markdown.Add(string.Empty);
-    AppendAllLinesWithRetry(stepSummary, markdown);
 }

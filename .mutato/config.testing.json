@@ -1,10 +1,8 @@
 {
   "$schema": "https://mutato.dev/schema/v1/config.json",
-  // Polly.Testing's config, passed with --config by the MutationTestsTesting target in cake.cs.
-  // It is config.json without exclude-operators: Polly.Testing is mostly code whose only effect
-  // is a statement or block, so removing those is most of what there is to mutate. This matches
-  // the Stryker.NET setup, which dropped ignore-mutations for this module.
-  "target-framework": "net10.0",
+  "thresholds": {
+    "high": 100
+  },
   "ignore-methods": [
     "*Exception.ctor",
     "AddError",

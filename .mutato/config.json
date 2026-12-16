@@ -1,8 +1,8 @@
 {
   "$schema": "https://mutato.dev/schema/v1/config.json",
-  // The project to mutate and its test project are passed on the command line by
-  // the MutationTests* targets in cake.cs, e.g. ./build.ps1 -Target MutationTestsCore.
-  "target-framework": "net10.0",
+  "thresholds": {
+    "high": 100
+  },
   "ignore-methods": [
     "*Exception.ctor",
     "AddError",
@@ -12,8 +12,6 @@
     "Debug.Assert",
     "LogInformation"
   ],
-  // Stryker.NET's ignore-mutations [block, statement], as `mutato init --from-stryker` maps it.
-  // Polly.Testing keeps these mutants: it has its own config.testing.json, without this list.
   "exclude-operators": [
     "block-removal",
     "call-removal",

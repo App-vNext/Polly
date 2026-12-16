@@ -63,8 +63,6 @@ internal sealed class RollingHealthMetrics : IHealthMetrics
     private HealthCount ActualiseCurrentMetric_NeedsLock()
     {
         var now = SystemClock.UtcNow().Ticks;
-
-        // mutation disable once : starting from a fresh window on every call only adds windows; the summed health count is unchanged
         var currentWindow = _currentWindow;
 
         // stryker disable once all : no means to test this
