@@ -26,12 +26,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
-    permissions:
-      contents: read
-      # mutato publishes its reports to the Artifacts tab of pull requests from branches in this
-      # repository. It skips pull requests from forks, as their token can't write to them.
-      pull-requests: write
-
     strategy:
       fail-fast: false
       matrix:
@@ -89,9 +83,9 @@ jobs:
     - name: Run mutation tests for ${{ matrix.target }}
       shell: pwsh
       env:
-        GITHUB_TOKEN: ${{ github.token }}
         MUTATION_TARGET: 'MutationTests${{ matrix.target }}'
         MUTATO_CACHE_DIR: ${{ runner.temp }}/mutato-cache
+        MUTATO_NO_PR_ARTIFACTS: '1'
         SKIP_POLLY_ANALYZERS: 'true'
         STRYKER_DASHBOARD_API_KEY: ${{ secrets.STRYKER_DASHBOARD_API_KEY }}
       run: ./build.ps1 -Target ${env:MUTATION_TARGET}
