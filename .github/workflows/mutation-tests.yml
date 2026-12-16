@@ -59,18 +59,6 @@ jobs:
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
 
-    # mutato's run history records the test that killed each mutant, which the next run tries
-    # first. GitHub caches are immutable, so each run and re-run saves under its own key and the
-    # next run restores the newest for its branch, falling back to the default branch.
-    - name: Restore mutato history
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ runner.temp }}/mutato-cache
-        key: mutato-history-${{ matrix.name }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: |
-          mutato-history-${{ matrix.name }}-${{ github.ref_name }}-
-          mutato-history-${{ matrix.name }}-${{ github.event.repository.default_branch }}-
-
     # mutato uploads its HTML report as an artifact of the run and links it from the job summary.
     # A run: step isn't given the token an artifact upload needs, so this hands it to the steps after it.
     - name: Enable automated report artifact upload
@@ -86,7 +74,6 @@ jobs:
       shell: pwsh
       env:
         MUTATION_TARGET: 'MutationTests${{ matrix.target }}'
-        MUTATO_CACHE_DIR: ${{ runner.temp }}/mutato-cache
         MUTATO_NO_PR_ARTIFACTS: '1'
         SKIP_POLLY_ANALYZERS: 'true'
         STRYKER_DASHBOARD_API_KEY: ${{ secrets.STRYKER_DASHBOARD_API_KEY }}
@@ -98,13 +85,6 @@ jobs:
       with:
         name: mutation-report-${{ matrix.name }}
         path: ./artifacts/mutation-report
-
-    - name: Save mutato history
-      if: ${{ !cancelled() }}
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ runner.temp }}/mutato-cache
-        key: mutato-history-${{ matrix.name }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   mutation-tests:
     needs: [ mutations ]
