@@ -20,7 +20,8 @@
     <File Path=".config/dotnet-tools.json" />
   </Folder>
   <Folder Name="/Solution Items/.mutato/">
-    <File Path=".mutato/config.json" />
+    <File Path=".mutato/config.jsonc" />
+    <File Path=".mutato/config.testing.jsonc" />
   </Folder>
   <Folder Name="/Solution Items/eng/">
     <File Path="eng/Analyzers.targets" />

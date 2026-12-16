@@ -1,0 +1,14 @@
+{
+  "$schema": "https://mutato.dev/schema/v1/config.json",
+  // Polly.Testing is mutated by removing blocks and statements too, as they are most of what
+  // there is to mutate in it (the Stryker.NET configuration dropped ignore-mutations for it).
+  "extends": "config.jsonc",
+  "exclude-operators": [],
+  // Removing a call, an assignment or a guard is opt-in in mutato.
+  "operators": [
+    "bare-if-conditions",
+    "call-removal",
+    "assignment-removal",
+    "guard-removal"
+  ]
+}

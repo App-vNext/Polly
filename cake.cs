@@ -397,9 +397,7 @@ Task("MutationTestsTesting")
     .IsDependentOn("__Setup")
     .Does((_) =>
 {
-    // Polly.Testing's config doesn't exclude removing blocks and statements, which is most of what
-    // there is to mutate in it (the Stryker.NET configuration similarly dropped ignore-mutations for it)
-    RunMutationTests(File("./src/Polly.Testing/Polly.Testing.csproj"), File("./test/Polly.Testing.Tests/Polly.Testing.Tests.csproj"), File("./.mutato/config.testing.json"));
+    RunMutationTests(File("./src/Polly.Testing/Polly.Testing.csproj"), File("./test/Polly.Testing.Tests/Polly.Testing.Tests.csproj"), File("./.mutato/config.testing.jsonc"));
 });
 
 Task("MutationTestsLegacy")
@@ -508,9 +506,8 @@ void RunMutationTests(FilePath target, FilePath testProject, FilePath? config = 
 
     Information($"Running mutation tests for '{target.GetFilename()}'. Test Project: '{testProject.GetFilename()}'");
 
-    // The rest of the configuration is read from .mutato/config.json in the repository root,
-    // unless the target passes a config of its own. Its exclude-operators are the equivalent of
-    // Stryker.NET's ignore-mutations of [block, statement]. With no target framework configured,
+    // The rest of the configuration is read from .mutato/config.jsonc in the repository root,
+    // unless the target passes a config of its own. With no target framework configured,
     // mutato tests on the newest .NET target framework that the test project targets.
     var args = new ProcessArgumentBuilder()
         .Append("mutato");

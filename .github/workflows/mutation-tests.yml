@@ -28,7 +28,9 @@ jobs:
 
     permissions:
       contents: read
-      pull-requests: write # mutato publishes its reports to the pull request's Artifacts tab
+      # mutato publishes its reports to the Artifacts tab of pull requests from branches in this
+      # repository. It skips pull requests from forks, as their token can't write to them.
+      pull-requests: write
 
     strategy:
       fail-fast: false

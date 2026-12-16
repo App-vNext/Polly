@@ -281,6 +281,22 @@ public class TelemetryListenerImplTests : IDisposable
         events.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void WriteEvent_MeteringNotEnabled_EnrichersNotCalled()
+    {
+        using var metering = TestUtilities.EnablePollyMetering(_events, _ => false);
+
+        var enriched = 0;
+        var telemetry = Create([new CallbackEnricher(_ => enriched++)]);
+
+        ReportEvent(telemetry, Outcome.FromResult<object>(true), arg: new PipelineExecutedArguments(TimeSpan.FromSeconds(10)));
+        ReportEvent(telemetry, Outcome.FromResult<object>(true), arg: new ExecutionAttemptArguments(5, TimeSpan.FromSeconds(50), true));
+        ReportEvent(telemetry, Outcome.FromResult<object>(true));
+
+        enriched.ShouldBe(0);
+        _events.ShouldBeEmpty();
+    }
+
     [InlineData(1)]
     [InlineData(100)]
     [Theory]
