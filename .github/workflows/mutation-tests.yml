@@ -80,6 +80,8 @@ jobs:
           core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
           core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
 
+    # The publish-mutation-reports workflow publishes the reports to the pull request's Artifacts
+    # tab instead of mutato, so this job doesn't need to be able to write to the pull request.
     - name: Run mutation tests for ${{ matrix.target }}
       shell: pwsh
       env:
@@ -89,6 +91,13 @@ jobs:
         SKIP_POLLY_ANALYZERS: 'true'
         STRYKER_DASHBOARD_API_KEY: ${{ secrets.STRYKER_DASHBOARD_API_KEY }}
       run: ./build.ps1 -Target ${env:MUTATION_TARGET}
+
+    - name: Upload Mutation Report
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: mutation-report-${{ matrix.name }}
+        path: ./artifacts/mutation-report
 
     - name: Save mutato history
       if: ${{ !cancelled() }}

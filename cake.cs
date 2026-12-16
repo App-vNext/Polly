@@ -500,6 +500,7 @@ void RunMutationTests(FilePath target, FilePath testProject, FilePath? config = 
     var reportDir = mutationReportDir.Combine(moduleName);
     var jsonReport = reportDir.CombineWithFilePath("mutation-report.json");
     var htmlReport = reportDir.CombineWithFilePath("mutation-report.html");
+    var summaryReport = reportDir.CombineWithFilePath("mutation-summary.md");
 
     EnsureDirectoryExists(reportDir);
     CleanDirectory(reportDir);
@@ -528,17 +529,36 @@ void RunMutationTests(FilePath target, FilePath testProject, FilePath? config = 
     // history only decides which test runs first (the one that killed the mutant last time).
     args.Append("--no-reuse");
 
-    var exitCode = StartProcess("dotnet", new ProcessSettings
+    var settings = new ProcessSettings
     {
         Arguments = args,
         WorkingDirectory = MakeAbsolute(Directory(".")),
-    });
+    };
 
-    // mutato writes its own section to the GitHub Actions job summary. The report is written
-    // even if the score is below the threshold.
+    // mutato writes its own section of the GitHub Actions job summary. It's written to a file
+    // next to the reports first, so that the publish-mutation-reports workflow can publish it
+    // to the pull request's Artifacts tab along with the HTML report.
+    var stepSummary = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
+
+    if (!string.IsNullOrEmpty(stepSummary))
+    {
+        settings.EnvironmentVariables = new Dictionary<string, string>
+        {
+            ["GITHUB_STEP_SUMMARY"] = summaryReport.FullPath,
+        };
+    }
+
+    var exitCode = StartProcess("dotnet", settings);
+
+    if (!string.IsNullOrEmpty(stepSummary) && System.IO.File.Exists(summaryReport.FullPath))
+    {
+        AppendAllLinesWithRetry(stepSummary, System.IO.File.ReadAllLines(summaryReport.FullPath));
+    }
+
+    // The report is written even if the score is below the threshold.
     if (System.IO.File.Exists(jsonReport.FullPath) &&
         PublishMutationReport(jsonReport, target.GetDirectory(), moduleName) is { } dashboardUrl &&
-        Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } stepSummary)
+        !string.IsNullOrEmpty(stepSummary))
     {
         AppendAllLinesWithRetry(stepSummary, ["## Mutation Dashboard", string.Empty, $"[View Mutation Report :notebook:]({dashboardUrl})"]);
     }
