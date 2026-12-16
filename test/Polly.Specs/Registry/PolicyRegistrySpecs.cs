@@ -402,8 +402,27 @@ public class PolicyRegistrySpecs
         _registry.Add(key, policy);
         _registry.Count.ShouldBe(1);
 
-        _registry.Remove(key);
+        _registry.Remove(key).ShouldBeTrue();
         _registry.Count.ShouldBe(0);
+
+        _registry.Remove(key).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Should_be_able_to_enumerate_policies_through_the_nongeneric_enumerator()
+    {
+        Policy policy = Policy.NoOp();
+        string key = Guid.NewGuid().ToString();
+
+        _registry.Add(key, policy);
+
+        IEnumerator enumerator = ((IEnumerable)_registry).GetEnumerator();
+
+        enumerator.MoveNext().ShouldBeTrue();
+        var entry = enumerator.Current.ShouldBeOfType<KeyValuePair<string, IsPolicy>>();
+        entry.Key.ShouldBe(key);
+        entry.Value.ShouldBeSameAs(policy);
+        enumerator.MoveNext().ShouldBeFalse();
     }
 
     [Fact]

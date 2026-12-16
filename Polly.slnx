@@ -19,6 +19,9 @@
   <Folder Name="/Solution Items/.config/">
     <File Path=".config/dotnet-tools.json" />
   </Folder>
+  <Folder Name="/Solution Items/.mutato/">
+    <File Path=".mutato/config.json" />
+  </Folder>
   <Folder Name="/Solution Items/eng/">
     <File Path="eng/Analyzers.targets" />
     <File Path="eng/Benchmark.targets" />
@@ -26,7 +29,6 @@
     <File Path="eng/Common.props" />
     <File Path="eng/Common.targets" />
     <File Path="eng/Library.targets" />
-    <File Path="eng/stryker-config.json" />
     <File Path="eng/Test.targets" />
     <File Path="eng/update-baselines.ps1" />
     <File Path="eng/update-changelog.ps1" />

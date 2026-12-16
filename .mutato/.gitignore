@@ -1,0 +1,3 @@
+# mutato reports and detached runs are regenerated every run — keep them out of the repo.
+/reports/
+/runs/

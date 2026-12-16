@@ -586,6 +586,21 @@ public class CircuitStateControllerTests
     }
 
     [Fact]
+    public async Task OnHandledOutcomeAsync_Exception_EnsureLastExceptionSet()
+    {
+        // arrange
+        var context = ResilienceContextPool.Shared.Get(TestCancellation.Token);
+        using var controller = CreateController();
+        var exception = new InvalidOperationException();
+
+        // act
+        await controller.OnHandledOutcomeAsync(Outcome.FromException<int>(exception), context);
+
+        // assert
+        controller.LastException.ShouldBeSameAs(exception);
+    }
+
+    [Fact]
     public async Task OnActionFailureAsync_VoidResult_EnsureBreakingExceptionNotSet()
     {
         // arrange
