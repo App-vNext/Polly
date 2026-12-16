@@ -289,6 +289,11 @@ public class TelemetryListenerImplTests : IDisposable
         var enriched = 0;
         var telemetry = Create([new CallbackEnricher(_ => enriched++)]);
 
+        // The "Polly" meter is process-wide, so a listener outside this test can enable its instruments
+        Assert.SkipWhen(
+            telemetry.Counter.Enabled || telemetry.AttemptDuration.Enabled || telemetry.ExecutionDuration.Enabled,
+            "The metering instruments are enabled by another listener.");
+
         ReportEvent(telemetry, Outcome.FromResult<object>(true), arg: new PipelineExecutedArguments(TimeSpan.FromSeconds(10)));
         ReportEvent(telemetry, Outcome.FromResult<object>(true), arg: new ExecutionAttemptArguments(5, TimeSpan.FromSeconds(50), true));
         ReportEvent(telemetry, Outcome.FromResult<object>(true));
