@@ -68,8 +68,8 @@ jobs:
           core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
           core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
 
-    # The publish-mutation-reports workflow publishes the reports to the pull request's Artifacts
-    # tab instead of mutato, so this job doesn't need to be able to write to the pull request.
+    # The reports are artifacts of the run only, not of the pull request, so this job doesn't
+    # need to be able to write to the pull request.
     - name: Run mutation tests for ${{ matrix.target }}
       shell: pwsh
       env:
