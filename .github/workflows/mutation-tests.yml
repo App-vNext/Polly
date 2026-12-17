@@ -59,17 +59,8 @@ jobs:
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
 
-    # mutato uploads its HTML report as an artifact of the run and links it from the job summary.
-    # A run: step isn't given the token an artifact upload needs, so this hands it to the steps after it.
-    - name: Enable automated report artifact upload
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-      with:
-        script: |
-          core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
-          core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
-
-    # The reports are artifacts of the run only, not of the pull request, so this job doesn't
-    # need to be able to write to the pull request.
+    # The reports are uploaded as artifacts of the run by the step after this one, not to the
+    # pull request, so this job doesn't need to be able to write to the pull request.
     - name: Run mutation tests for ${{ matrix.target }}
       shell: pwsh
       env:
