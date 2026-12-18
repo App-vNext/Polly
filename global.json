@@ -4,7 +4,7 @@
     "allowPrerelease": false
   },
   "msbuild-sdks": {
-    "Cake.Sdk": "7.0.0"
+    "Cake.Sdk": "7.1.0"
   },
   "test": {
     "runner": "Microsoft.Testing.Platform"
