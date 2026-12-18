@@ -45,7 +45,7 @@
       "rollForward": false
     },
     "markdownsnippets.tool": {
-      "version": "30.0.1",
+      "version": "31.0.0",
       "commands": [
         "mdsnippets"
       ],
