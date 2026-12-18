@@ -629,6 +629,25 @@ public class CircuitBreakerSpecs : IDisposable
     }
 
     [Fact]
+    public void Should_pass_an_empty_context_to_onbreak_and_onreset_on_manual_isolate_and_reset()
+    {
+        Context? breakContext = null;
+        Context? resetContext = null;
+
+        CircuitBreakerPolicy breaker = Policy
+            .Handle<DivideByZeroException>()
+            .CircuitBreaker(2, TimeSpan.FromMinutes(1), (_, _, context) => breakContext = context, context => resetContext = context);
+
+        breaker.Isolate();
+        breakContext.ShouldNotBeNull();
+        breakContext.ShouldBeEmpty();
+
+        breaker.Reset();
+        resetContext.ShouldNotBeNull();
+        resetContext.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Should_be_able_to_reset_automatically_opened_circuit_without_specified_duration_passing()
     {
         var time = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);

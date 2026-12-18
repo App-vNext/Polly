@@ -113,12 +113,12 @@ public class CompositePipelineComponentTests
     {
         var timeProvider = new FakeTimeProvider();
 
-        var pipeline = new ResiliencePipeline(CreateSut([Substitute.For<PipelineComponent>()], timeProvider), DisposeBehavior.Allow, null);
+        var pipeline = new ResiliencePipeline(CreateSut([PipelineComponent.Empty], timeProvider), DisposeBehavior.Allow, null);
         pipeline.Execute(() => { timeProvider.Advance(TimeSpan.FromHours(1)); });
 
         _listener.Events.Count.ShouldBe(2);
         _listener.GetArgs<PipelineExecutingArguments>().Count().ShouldBe(1);
-        _listener.GetArgs<PipelineExecutedArguments>().Count().ShouldBe(1);
+        _listener.GetArgs<PipelineExecutedArguments>().Single().Duration.ShouldBe(TimeSpan.FromHours(1));
     }
 
     [Fact]

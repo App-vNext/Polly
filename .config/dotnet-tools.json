@@ -30,13 +30,6 @@
       ],
       "rollForward": false
     },
-    "dotnet-stryker": {
-      "version": "5.2.0",
-      "commands": [
-        "dotnet-stryker"
-      ],
-      "rollForward": false
-    },
     "dotnet-validate": {
       "version": "0.0.1-preview.582",
       "commands": [
@@ -69,6 +62,13 @@
       "version": "0.9.1-beta.26552.4",
       "commands": [
         "sign"
+      ],
+      "rollForward": false
+    },
+    "mutato": {
+      "version": "0.9.7",
+      "commands": [
+        "mutato"
       ],
       "rollForward": false
     }

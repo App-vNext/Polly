@@ -120,6 +120,20 @@ public class RollingHealthMetricsTests : IDisposable
         metrics.GetHealthCount_NeedsLock().ShouldBeEquivalentTo(new HealthCount { StartedAt = _utcNow.Ticks });
     }
 
+    [Fact]
+    public void GetHealthCount_NeedsLock_CountsInSameWindowExpireTogether()
+    {
+        var metrics = Create();
+
+        metrics.IncrementSuccess_NeedsLock();
+        _utcNow += TimeSpan.FromMilliseconds(500);
+        metrics.IncrementSuccess_NeedsLock();
+
+        _utcNow += _samplingDuration - TimeSpan.FromMilliseconds(250);
+
+        metrics.GetHealthCount_NeedsLock().Successes.ShouldBe(0);
+    }
+
     private RollingHealthMetrics Create() => new(_samplingDuration);
 
     public void Dispose() => SystemClock.Reset();

@@ -160,10 +160,39 @@ public class HedgingExecutionContextTests : IDisposable
 
         _timeProvider.Advance(TimeSpan.FromDays(1));
 
-        await task;
+        (await task).ShouldNotBeNull();
 
         context.Tasks.Count.ShouldBeGreaterThanOrEqualTo(1);
         context.Tasks[0].AcceptOutcome();
+    }
+
+    [Fact]
+    public async Task TryWaitForCompletedExecutionAsync_MaxAttemptsLoaded_ReturnsCompletedExecution()
+    {
+        var context = Create();
+        context.Initialize(_resilienceContext);
+
+        var oneHour = TimeSpan.FromHours(1);
+
+        ConfigureSecondaryTasks(oneHour);
+
+        for (int i = 0; i < _maxAttempts; i++)
+        {
+            await LoadExecutionAsync(context, oneHour);
+        }
+
+        context.LoadedTasks.ShouldBe(_maxAttempts);
+
+        var task = context.TryWaitForCompletedExecutionAsync(TimeSpan.Zero).AsTask();
+        task.IsCompleted.ShouldBeFalse();
+
+        _timeProvider.Advance(TimeSpan.FromDays(1));
+
+        var execution = await task;
+
+        execution.ShouldNotBeNull();
+        execution.ExecutionTaskSafe!.IsCompleted.ShouldBeTrue();
+        execution.AcceptOutcome();
     }
 
     [Theory]

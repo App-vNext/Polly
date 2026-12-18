@@ -127,6 +127,7 @@ internal sealed class RetryResilienceStrategy<T> : ResilienceStrategy<T>
                 return Outcome.FromException<T>(e);
             }
 
+            // Stryker disable once Boolean : no means to test this, incrementAttempts is only false after int.MaxValue attempts
             if (incrementAttempts)
             {
                 attempt++;

@@ -61,6 +61,7 @@ public static class Outcome
 
     internal static ValueTask<Outcome<VoidResult>> FromValueTask(ValueTask valueTask, bool continueOnCapturedContext)
     {
+        // Stryker disable once Boolean : FromValueTaskAsync awaits a completed ValueTask to the same outcome
         if (valueTask.IsCompletedSuccessfully)
         {
             // Consume the ValueTask so that IValueTaskSource-backed instances are released.

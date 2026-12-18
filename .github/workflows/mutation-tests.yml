@@ -26,10 +26,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
-    # HACK Workaround for https://github.com/stryker-mutator/stryker-net/issues/3094
-    env:
-      MinVerSkip: true
-
     strategy:
       fail-fast: false
       matrix:
@@ -58,16 +54,18 @@ jobs:
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: |
-          8.0.x
-          9.0.x
+          10.0.x
 
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
 
+    # The reports are uploaded as artifacts of the run by the step after this one, not to the
+    # pull request, so this job doesn't need to be able to write to the pull request.
     - name: Run mutation tests for ${{ matrix.target }}
       shell: pwsh
       env:
         MUTATION_TARGET: 'MutationTests${{ matrix.target }}'
+        MUTATO_NO_PR_ARTIFACTS: '1'
         SKIP_POLLY_ANALYZERS: 'true'
         STRYKER_DASHBOARD_API_KEY: ${{ secrets.STRYKER_DASHBOARD_API_KEY }}
       run: ./build.ps1 -Target ${env:MUTATION_TARGET}
