@@ -209,6 +209,27 @@ public class RetryOverloadSmokeSpecs
     {
         var executions = new Func<Task>[]
         {
+            async () =>
+            {
+                DelegateResult<ResultPrimitive>? outcome = null;
+                (await ExecuteSequenceAsync(ResultBuilder().RetryForeverAsync(result =>
+                {
+                    outcome = result;
+                    return TaskHelper.EmptyTask;
+                }), ResultPrimitive.Fault, ResultPrimitive.Good)).ShouldBe(ResultPrimitive.Good);
+                outcome.ShouldNotBeNull();
+                outcome!.Result.ShouldBe(ResultPrimitive.Fault);
+            },
+            async () =>
+            {
+                int seenRetryCount = 0;
+                (await ExecuteSequenceAsync(ResultBuilder().RetryForeverAsync((_, retryCount) =>
+                {
+                    seenRetryCount = retryCount;
+                    return TaskHelper.EmptyTask;
+                }), ResultPrimitive.Fault, ResultPrimitive.Good)).ShouldBe(ResultPrimitive.Good);
+                seenRetryCount.ShouldBe(1);
+            },
             () => ExecuteSequenceAsync(ResultBuilder().RetryAsync(), ResultPrimitive.Fault, ResultPrimitive.Good).ContinueWith(task => task.Result.ShouldBe(ResultPrimitive.Good)),
             () => ExecuteSequenceAsync(ResultBuilder().RetryAsync(1), ResultPrimitive.Fault, ResultPrimitive.Good).ContinueWith(task => task.Result.ShouldBe(ResultPrimitive.Good)),
             async () =>
@@ -514,6 +535,32 @@ public class RetryOverloadSmokeSpecs
     }
 
     [Fact]
+    public void Exception_wait_and_retry_overloads_should_retry_successfully()
+    {
+        var executions = new Action[]
+        {
+            () => ExecuteExceptionSequence(ExceptionBuilder().WaitAndRetry(1, _ => TimeSpan.Zero), new InvalidOperationException()),
+            () => ExecuteExceptionSequence(ExceptionBuilder().WaitAndRetry(1, (_, _) => TimeSpan.Zero), new InvalidOperationException()),
+            () =>
+            {
+                int seenRetryCount = 0;
+                ExecuteExceptionSequence(ExceptionBuilder().WaitAndRetryForever((_, _) => TimeSpan.Zero, (_, retryCount, delay, context) =>
+                {
+                    seenRetryCount = retryCount;
+                    delay.ShouldBe(TimeSpan.Zero);
+                    context.OperationKey.ShouldBe("operation-key");
+                }), new InvalidOperationException());
+                seenRetryCount.ShouldBe(1);
+            }
+        };
+
+        foreach (Action execution in executions)
+        {
+            execution();
+        }
+    }
+
+    [Fact]
     public async Task Async_exception_retry_overloads_should_retry_successfully()
     {
         var executions = new Func<Task>[]
@@ -553,6 +600,17 @@ public class RetryOverloadSmokeSpecs
     {
         var executions = new Func<Task>[]
         {
+            () => ExecuteExceptionSequenceAsync(ExceptionBuilder().WaitAndRetryAsync([TimeSpan.Zero], (_, delay) =>
+            {
+                delay.ShouldBe(TimeSpan.Zero);
+                return TaskHelper.EmptyTask;
+            }), new InvalidOperationException()),
+            () => ExecuteExceptionSequenceAsync(ExceptionBuilder().WaitAndRetryAsync([TimeSpan.Zero], (_, delay, context) =>
+            {
+                delay.ShouldBe(TimeSpan.Zero);
+                context.OperationKey.ShouldBe("operation-key");
+                return TaskHelper.EmptyTask;
+            }), new InvalidOperationException()),
             () => ExecuteExceptionSequenceAsync(ExceptionBuilder().WaitAndRetryAsync(1, _ => TimeSpan.Zero), new InvalidOperationException()),
             () => ExecuteExceptionSequenceAsync(ExceptionBuilder().WaitAndRetryAsync(1, _ => TimeSpan.Zero, (_, delay, context) =>
             {
@@ -628,6 +686,22 @@ public class RetryOverloadSmokeSpecs
         int index = 0;
 
         return policy.ExecuteAsync(_ => Task.FromResult(results[index++]), context);
+    }
+
+    private static void ExecuteExceptionSequence(Policy policy, params Exception[] exceptions)
+    {
+        var context = new Context("operation-key", CreateDictionary("key", "value"));
+        int index = 0;
+
+        policy.Execute(_ =>
+        {
+            if (index < exceptions.Length)
+            {
+                throw exceptions[index++];
+            }
+        }, context);
+
+        index.ShouldBe(exceptions.Length);
     }
 
     private static Task ExecuteExceptionSequenceAsync(AsyncPolicy policy, params Exception[] exceptions)

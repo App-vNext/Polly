@@ -14,6 +14,26 @@ public class TimeoutOverloadSmokeSpecs : TimeoutSpecsBase
             () => ShouldTimeout(Policy.Timeout(TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
             () => ShouldTimeout(Policy.Timeout(() => TimeSpan.FromSeconds(1))),
             () => ShouldTimeout(Policy.Timeout(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
+            () => ShouldTimeout(Policy.Timeout(_ => TimeSpan.FromSeconds(1)), CreateContext()),
+            () => ShouldTimeout(Policy.Timeout(_ => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic), CreateContext()),
+            () =>
+            {
+                bool onTimeoutCalled = false;
+                ShouldTimeout(Policy.Timeout(1, TimeoutStrategy.Optimistic, (_, _, _) => onTimeoutCalled = true));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            () =>
+            {
+                bool onTimeoutCalled = false;
+                ShouldTimeout(Policy.Timeout(1, TimeoutStrategy.Optimistic, (_, _, _, _) => onTimeoutCalled = true));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            () =>
+            {
+                bool onTimeoutCalled = false;
+                ShouldTimeout(Policy.Timeout(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic, (_, _, _, _) => onTimeoutCalled = true));
+                onTimeoutCalled.ShouldBeTrue();
+            },
             () =>
             {
                 bool onTimeoutCalled = false;
@@ -57,6 +77,38 @@ public class TimeoutOverloadSmokeSpecs : TimeoutSpecsBase
             () => ShouldTimeoutAsync(Policy.TimeoutAsync(TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
             () => ShouldTimeoutAsync(Policy.TimeoutAsync(() => TimeSpan.FromSeconds(1))),
             () => ShouldTimeoutAsync(Policy.TimeoutAsync(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
+            () => ShouldTimeoutAsync(Policy.TimeoutAsync(_ => TimeSpan.FromSeconds(1)), CreateContext()),
+            () => ShouldTimeoutAsync(Policy.TimeoutAsync(_ => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic), CreateContext()),
+            async () =>
+            {
+                bool onTimeoutCalled = false;
+                await ShouldTimeoutAsync(Policy.TimeoutAsync(1, TimeoutStrategy.Optimistic, (_, _, _) =>
+                {
+                    onTimeoutCalled = true;
+                    return TaskHelper.EmptyTask;
+                }));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            async () =>
+            {
+                bool onTimeoutCalled = false;
+                await ShouldTimeoutAsync(Policy.TimeoutAsync(1, TimeoutStrategy.Optimistic, (_, _, _, _) =>
+                {
+                    onTimeoutCalled = true;
+                    return TaskHelper.EmptyTask;
+                }));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            async () =>
+            {
+                bool onTimeoutCalled = false;
+                await ShouldTimeoutAsync(Policy.TimeoutAsync(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic, (_, _, _, _) =>
+                {
+                    onTimeoutCalled = true;
+                    return TaskHelper.EmptyTask;
+                }));
+                onTimeoutCalled.ShouldBeTrue();
+            },
             async () =>
             {
                 bool onTimeoutCalled = false;
@@ -116,6 +168,26 @@ public class TimeoutOverloadSmokeSpecs : TimeoutSpecsBase
             () => ShouldTimeout(Policy.Timeout<ResultPrimitive>(TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
             () => ShouldTimeout(Policy.Timeout<ResultPrimitive>(() => TimeSpan.FromSeconds(1))),
             () => ShouldTimeout(Policy.Timeout<ResultPrimitive>(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
+            () => ShouldTimeout(Policy.Timeout<ResultPrimitive>(_ => TimeSpan.FromSeconds(1)), CreateContext()),
+            () => ShouldTimeout(Policy.Timeout<ResultPrimitive>(_ => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic), CreateContext()),
+            () =>
+            {
+                bool onTimeoutCalled = false;
+                ShouldTimeout(Policy.Timeout<ResultPrimitive>(1, TimeoutStrategy.Optimistic, (_, _, _) => onTimeoutCalled = true));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            () =>
+            {
+                bool onTimeoutCalled = false;
+                ShouldTimeout(Policy.Timeout<ResultPrimitive>(1, TimeoutStrategy.Optimistic, (_, _, _, _) => onTimeoutCalled = true));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            () =>
+            {
+                bool onTimeoutCalled = false;
+                ShouldTimeout(Policy.Timeout<ResultPrimitive>(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic, (_, _, _, _) => onTimeoutCalled = true));
+                onTimeoutCalled.ShouldBeTrue();
+            },
             () =>
             {
                 bool onTimeoutCalled = false;
@@ -159,6 +231,38 @@ public class TimeoutOverloadSmokeSpecs : TimeoutSpecsBase
             () => ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
             () => ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(() => TimeSpan.FromSeconds(1))),
             () => ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic)),
+            () => ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(_ => TimeSpan.FromSeconds(1)), CreateContext()),
+            () => ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(_ => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic), CreateContext()),
+            async () =>
+            {
+                bool onTimeoutCalled = false;
+                await ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(1, TimeoutStrategy.Optimistic, (_, _, _) =>
+                {
+                    onTimeoutCalled = true;
+                    return TaskHelper.EmptyTask;
+                }));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            async () =>
+            {
+                bool onTimeoutCalled = false;
+                await ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(1, TimeoutStrategy.Optimistic, (_, _, _, _) =>
+                {
+                    onTimeoutCalled = true;
+                    return TaskHelper.EmptyTask;
+                }));
+                onTimeoutCalled.ShouldBeTrue();
+            },
+            async () =>
+            {
+                bool onTimeoutCalled = false;
+                await ShouldTimeoutAsync(Policy.TimeoutAsync<ResultPrimitive>(() => TimeSpan.FromSeconds(1), TimeoutStrategy.Optimistic, (_, _, _, _) =>
+                {
+                    onTimeoutCalled = true;
+                    return TaskHelper.EmptyTask;
+                }));
+                onTimeoutCalled.ShouldBeTrue();
+            },
             async () =>
             {
                 bool onTimeoutCalled = false;

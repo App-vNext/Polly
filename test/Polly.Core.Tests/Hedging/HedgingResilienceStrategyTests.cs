@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using NSubstitute;
 using Polly.Hedging;
 using Polly.Hedging.Utils;
 using Polly.Telemetry;
@@ -54,6 +55,62 @@ public class HedgingResilienceStrategyTests : IDisposable
         strategy.HedgingDelay.ShouldBe(_options.Delay);
         strategy.DelayGenerator.ShouldBeNull();
         strategy.HedgingHandler.ShouldNotBeNull();
+    }
+
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task ExecuteAsync_EnsureContinueOnCapturedContextHonored(bool continueOnCapturedContext)
+    {
+        // arrange
+        var synchronizationContext = Substitute.For<SynchronizationContext>();
+        synchronizationContext
+            .When(x => x.Post(Arg.Any<SendOrPostCallback>(), Arg.Any<object?>()))
+            .Do(x => x.ArgAt<SendOrPostCallback>(0)(x.ArgAt<object?>(1)));
+        synchronizationContext.CreateCopy().Returns(synchronizationContext);
+
+        var pipeline = new ResiliencePipelineBuilder<string>()
+            .AddHedging(new() { MaxHedgedAttempts = 1, Delay = TimeSpan.FromHours(1) })
+            .Build();
+
+        var context = ResilienceContextPool.Shared.Get(continueOnCapturedContext, CancellationToken);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var original = SynchronizationContext.Current;
+        ValueTask<string> pending;
+
+        // act
+        SynchronizationContext.SetSynchronizationContext(synchronizationContext);
+
+        try
+        {
+            pending = pipeline.ExecuteAsync(
+                async _ =>
+                {
+                    await release.Task.ConfigureAwait(false);
+                    return Success;
+                },
+                context);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(original);
+        }
+
+        release.SetResult(true);
+
+        // assert
+        (await pending).ShouldBe(Success);
+
+        if (continueOnCapturedContext)
+        {
+            synchronizationContext.ReceivedWithAnyArgs().Post(default!, default);
+        }
+        else
+        {
+            synchronizationContext.DidNotReceiveWithAnyArgs().Post(default!, default);
+        }
+
+        ResilienceContextPool.Shared.Return(context);
     }
 
     [Fact]

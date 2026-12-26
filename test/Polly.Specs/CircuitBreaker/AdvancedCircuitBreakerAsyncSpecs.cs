@@ -3105,23 +3105,17 @@ public class AdvancedCircuitBreakerAsyncSpecs : IDisposable
         var builder = Policy.Handle<DivideByZeroException>();
         var builderOfT = Policy.HandleResult(ResultPrimitive.Fault);
 
-        Action action = () => builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration);
-        Should.NotThrow(action);
+        builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration).ShouldNotBeNull();
 
-        action = () => builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _) => { }, () => { });
-        Should.NotThrow(action);
+        builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _) => { }, () => { }).ShouldNotBeNull();
 
-        action = () => builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _, _) => { }, (_) => { });
-        Should.NotThrow(action);
+        builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _, _) => { }, (_) => { }).ShouldNotBeNull();
 
-        action = () => builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _) => { }, () => { }, () => { });
-        Should.NotThrow(action);
+        builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _) => { }, () => { }, () => { }).ShouldNotBeNull();
 
-        action = () => builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _, _) => { }, (_) => { }, () => { });
-        Should.NotThrow(action);
+        builderOfT.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _, _) => { }, (_) => { }, () => { }).ShouldNotBeNull();
 
-        action = () => builder.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _, _, _) => { }, (_) => { }, () => { });
-        Should.NotThrow(action);
+        builder.AdvancedCircuitBreakerAsync(failureThreshold, samplingDuration, mimimumThroughput, breakDuration, (_, _, _, _) => { }, (_) => { }, () => { }).ShouldNotBeNull();
     }
 
     [Theory]

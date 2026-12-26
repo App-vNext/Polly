@@ -62,6 +62,11 @@ public class ChaosLatencyStrategyTests : IDisposable
         _options.Enabled = false;
         _options.Latency = _delay;
         _options.Randomizer = () => 0.5;
+        _options.OnLatencyInjected = _ =>
+        {
+            _onLatencyInjectedExecuted = true;
+            return default;
+        };
 
         var before = _timeProvider.GetUtcNow();
         var sut = CreateSut();
@@ -71,6 +76,7 @@ public class ChaosLatencyStrategyTests : IDisposable
 
         _userDelegateExecuted.ShouldBeTrue();
         _onLatencyInjectedExecuted.ShouldBeFalse();
+        _args.ShouldBeEmpty();
         var after = _timeProvider.GetUtcNow();
         (after - before).Seconds.ShouldBe(0);
     }
@@ -79,9 +85,13 @@ public class ChaosLatencyStrategyTests : IDisposable
     public async Task Given_enabled_and_randomly_not_within_threshold_should_not_inject_latency()
     {
         _options.InjectionRate = 0.4;
-        _options.Enabled = false;
         _options.Latency = _delay;
         _options.Randomizer = () => 0.5;
+        _options.OnLatencyInjected = _ =>
+        {
+            _onLatencyInjectedExecuted = true;
+            return default;
+        };
 
         var before = _timeProvider.GetUtcNow();
         var sut = CreateSut();
@@ -91,6 +101,7 @@ public class ChaosLatencyStrategyTests : IDisposable
 
         _userDelegateExecuted.ShouldBeTrue();
         _onLatencyInjectedExecuted.ShouldBeFalse();
+        _args.ShouldBeEmpty();
         var after = _timeProvider.GetUtcNow();
         (after - before).Seconds.ShouldBe(0);
     }

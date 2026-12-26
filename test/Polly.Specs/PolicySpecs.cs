@@ -35,6 +35,22 @@ public class PolicySpecs
     #region ExecuteAndCapture tests
 
     [Fact]
+    public void Executing_the_policy_action_with_a_cancellation_token_successfully_should_return_success_result()
+    {
+        using var cancellationSource = new CancellationTokenSource();
+        CancellationToken? seenToken = null;
+
+        var result = Policy
+            .Handle<DivideByZeroException>()
+            .Retry((_, _) => { })
+            .ExecuteAndCapture(ct => { seenToken = ct; }, cancellationSource.Token);
+
+        result.ShouldNotBeNull();
+        result.Outcome.ShouldBe(OutcomeType.Successful);
+        seenToken.ShouldBe(cancellationSource.Token);
+    }
+
+    [Fact]
     public void Executing_the_policy_action_successfully_should_return_success_result()
     {
         var result = Policy
