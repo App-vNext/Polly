@@ -180,6 +180,24 @@ public class PolicyRegistrySpecs
     }
 
     [Fact]
+    public void Should_return_false_if_struct_policy_does_not_exist_TryGet()
+    {
+        string key = Guid.NewGuid().ToString();
+
+        _registry.TryGet<StructPolicy>(key, out var outPolicy).ShouldBeFalse();
+        outPolicy.ShouldBe(default);
+    }
+
+    [Fact]
+    public void Should_return_false_if_struct_policy_does_not_exist_TryRemove()
+    {
+        string key = Guid.NewGuid().ToString();
+
+        _registry.TryRemove<StructPolicy>(key, out var outPolicy).ShouldBeFalse();
+        outPolicy.ShouldBe(default);
+    }
+
+    [Fact]
     public void Should_be_able_to_retrieve_stored_PolicyTResult_using_TryGet()
     {
         Policy<ResultPrimitive> policy = Policy<ResultPrimitive>.HandleResult(ResultPrimitive.Fault).Retry();
@@ -482,4 +500,9 @@ public class PolicyRegistrySpecs
     }
 
     #endregion
+
+    private readonly struct StructPolicy : IsPolicy
+    {
+        public string PolicyKey => nameof(StructPolicy);
+    }
 }

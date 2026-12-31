@@ -49,10 +49,11 @@ internal static class TelemetryUtil
         Outcome<TResult> outcome,
         ExecutionAttemptArguments args)
     {
-        // Stryker disable once Boolean : Report ignores the event without a listener, which is when telemetry is not enabled
-        if (telemetry.Enabled)
+        if (!telemetry.Enabled)
         {
-            telemetry.Report(resilienceEvent, context, outcome, args);
+            return;
         }
+
+        telemetry.Report(resilienceEvent, context, outcome, args);
     }
 }

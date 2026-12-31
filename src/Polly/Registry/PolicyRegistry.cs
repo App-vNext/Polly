@@ -103,7 +103,6 @@ public class PolicyRegistry : IConcurrentPolicyRegistry<string>
         policy = default;
         bool got = _registry.TryGetValue(key, out IsPolicy value);
 
-        // Stryker disable once Boolean : no means to test this, value is null when got is false
         if (got)
         {
             policy = (TPolicy)value;
@@ -156,7 +155,6 @@ public class PolicyRegistry : IConcurrentPolicyRegistry<string>
         policy = default;
         bool got = _registry.TryRemove(key, out IsPolicy value);
 
-        // Stryker disable once Boolean : no means to test this, value is null when got is false
         if (got)
         {
             policy = (TPolicy)value;
