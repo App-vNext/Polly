@@ -391,9 +391,9 @@ public class PollyServiceCollectionExtensionTests
             .BuildServiceProvider()
             .GetRequiredService<ResiliencePipelineRegistry<string>>();
 
-        var pipeline = usingBuilder ?
-            registry.GetPipeline("my-pipeline") :
-            registry.GetOrAddPipeline("my-pipeline", ConfigureBuilder);
+        var pipeline = usingBuilder
+            ? registry.GetPipeline("my-pipeline")
+            : registry.GetOrAddPipeline("my-pipeline", ConfigureBuilder);
 
         // act
         pipeline.Execute(_ => { }, context);

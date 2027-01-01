@@ -2,10 +2,6 @@
 
 #pragma warning disable CA1033,S4039 // Interface methods should be callable by child types
 
-/// <summary>
-/// Context that carries with a single execution through a Policy.   Commonly-used properties are directly on the class.  Backed by a dictionary of string key / object value pairs, to which user-defined values may be added.
-/// <remarks>Do not re-use an instance of <see cref="Context"/> across more than one execution.</remarks>
-/// </summary>
 #pragma warning disable CA1010, CA1710
 public partial class Context : IDictionary<string, object>, IDictionary, IReadOnlyDictionary<string, object>
 #pragma warning restore CA1010, CA1710

@@ -42,15 +42,15 @@ public class ResiliencePipelineProviderTests
 
         public object? GenericStrategy { get; set; }
 
-        public override bool TryGetPipeline(string key, [NotNullWhen(true)] out ResiliencePipeline? strategy)
+        public override bool TryGetPipeline(string key, [NotNullWhen(true)] out ResiliencePipeline? pipeline)
         {
-            strategy = Strategy;
+            pipeline = Strategy;
             return Strategy != null;
         }
 
-        public override bool TryGetPipeline<TResult>(string key, [NotNullWhen(true)] out ResiliencePipeline<TResult>? strategy)
+        public override bool TryGetPipeline<TResult>(string key, [NotNullWhen(true)] out ResiliencePipeline<TResult>? pipeline)
         {
-            strategy = (ResiliencePipeline<TResult>?)GenericStrategy;
+            pipeline = (ResiliencePipeline<TResult>?)GenericStrategy;
             return GenericStrategy != null;
         }
     }
