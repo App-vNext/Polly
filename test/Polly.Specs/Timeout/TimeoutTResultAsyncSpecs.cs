@@ -755,26 +755,26 @@ public class TimeoutTResultAsyncSpecs : TimeoutSpecsBase
 
         Exception exceptionToThrow = new DivideByZeroException();
 
-        Exception? exceptionObservedFromTaskPassedToOnTimeout = null;
+        var exceptionObservedFromTaskPassedToOnTimeout = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
         Func<Context, TimeSpan, Task, Task> onTimeoutAsync = (_, _, task) =>
         {
-            task.ContinueWith(t => exceptionObservedFromTaskPassedToOnTimeout = t.Exception!.InnerException); // Intentionally not awaited: we want to assign the continuation, but let it run in its own time when the executed delegate eventually completes.
+            task.ContinueWith(t => exceptionObservedFromTaskPassedToOnTimeout.TrySetResult(t.Exception!.InnerException)); // Intentionally not awaited: we want to assign the continuation, but let it run in its own time when the executed delegate eventually completes.
             return TaskHelper.EmptyTask;
         };
 
-        TimeSpan shimTimespan = TimeSpan.FromSeconds(1);
-        TimeSpan thriceShimTimeSpan = shimTimespan + shimTimespan + shimTimespan;
+        TimeSpan shimTimespan = TimeSpan.FromMilliseconds(100);
+        TimeSpan actionTimespan = TimeSpan.FromSeconds(1); // Well past the timeout, so that the timeout still wins on a busy machine.
         var policy = Policy.TimeoutAsync<ResultPrimitive>(shimTimespan, TimeoutStrategy.Pessimistic, onTimeoutAsync);
 
         await Should.ThrowAsync<TimeoutRejectedException>(() => policy.ExecuteAsync(async () =>
         {
-            await SystemClock.SleepAsync(thriceShimTimeSpan, CancellationToken);
+            await SystemClock.SleepAsync(actionTimespan, CancellationToken);
             throw exceptionToThrow;
         }));
 
-        await SystemClock.SleepAsync(thriceShimTimeSpan, CancellationToken);
-        exceptionObservedFromTaskPassedToOnTimeout.ShouldNotBeNull();
-        exceptionObservedFromTaskPassedToOnTimeout.ShouldBe(exceptionToThrow);
+        var observed = exceptionObservedFromTaskPassedToOnTimeout.Task;
+        (await Task.WhenAny(observed, Task.Delay(TimeSpan.FromSeconds(10), CancellationToken))).ShouldBe(observed);
+        (await observed).ShouldBe(exceptionToThrow);
 
     }
 

@@ -758,17 +758,17 @@ public class TimeoutTResultSpecs : TimeoutSpecsBase
             task.ContinueWith(t => exceptionObservedFromTaskPassedToOnTimeout = t.Exception!.InnerException!);
         };
 
-        TimeSpan shimTimespan = TimeSpan.FromSeconds(1);
-        TimeSpan thriceShimTimeSpan = shimTimespan + shimTimespan + shimTimespan;
+        TimeSpan shimTimespan = TimeSpan.FromMilliseconds(100);
+        TimeSpan actionTimespan = TimeSpan.FromSeconds(1); // Well past the timeout, so that the timeout still wins on a busy machine.
         var policy = Policy.Timeout<ResultPrimitive>(shimTimespan, TimeoutStrategy.Pessimistic, onTimeout);
 
         Should.Throw<TimeoutRejectedException>(() => policy.Execute(() =>
         {
-            SystemClock.Sleep(thriceShimTimeSpan, CancellationToken);
+            SystemClock.Sleep(actionTimespan, CancellationToken);
             throw exceptionToThrow;
         }));
 
-        SystemClock.Sleep(thriceShimTimeSpan, CancellationToken);
+        SpinWait.SpinUntil(() => exceptionObservedFromTaskPassedToOnTimeout is not null, TimeSpan.FromSeconds(10));
         exceptionObservedFromTaskPassedToOnTimeout.ShouldNotBeNull();
         exceptionObservedFromTaskPassedToOnTimeout.ShouldBe(exceptionToThrow);
     }
