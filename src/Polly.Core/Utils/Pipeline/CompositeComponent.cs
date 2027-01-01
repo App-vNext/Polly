@@ -38,9 +38,12 @@ internal sealed class CompositeComponent : PipelineComponent
         }
 
         // convert all components to delegating ones (except the last one as it's not required)
-        DelegatingComponent[] delegatingComponents = [.. components
-            .Take(components.Count - 1)
-            .Select(static strategy => new DelegatingComponent(strategy))];
+        DelegatingComponent[] delegatingComponents =
+        [
+            .. components
+                .Take(components.Count - 1)
+                .Select(static strategy => new DelegatingComponent(strategy))
+        ];
 
 #if NET
         // link the last one

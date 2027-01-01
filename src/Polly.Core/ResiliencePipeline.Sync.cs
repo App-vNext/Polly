@@ -14,14 +14,18 @@ public partial class ResiliencePipeline
     /// <param name="state">The state associated with the callback.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="callback"/> or <paramref name="context"/> is <see langword="null"/>.</exception>
     public void Execute<TState>(Action<ResilienceContext, TState> callback, ResilienceContext context, TState state)
-        => Execute(
+    {
+        Guard.NotNull(callback);
+
+        Execute(
             static (context, state) =>
             {
                 state.callback(context, state.state);
                 return VoidResult.Instance;
             },
             context,
-            (callback: Guard.NotNull(callback), state));
+            (callback, state));
+    }
 
     /// <summary>
     /// Executes the specified callback.
