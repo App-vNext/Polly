@@ -59,6 +59,8 @@ jobs:
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
 
+    # The mutation tests only need mutato, so restore it alone, at the version in the repository's
+    # tool manifest, rather than every tool in that manifest.
     # The reports are uploaded as artifacts of the run by the step after this one, not to the
     # pull request, so this job doesn't need to be able to write to the pull request.
     - name: Run mutation tests for ${{ matrix.target }}
@@ -68,7 +70,16 @@ jobs:
         MUTATO_NO_PR_ARTIFACTS: '1'
         SKIP_POLLY_ANALYZERS: 'true'
         STRYKER_DASHBOARD_API_KEY: ${{ secrets.STRYKER_DASHBOARD_API_KEY }}
-      run: ./build.ps1 -Target ${env:MUTATION_TARGET}
+      run: |
+        $manifest = Get-Content ./.config/dotnet-tools.json -Raw | ConvertFrom-Json -AsHashtable
+        $manifest.tools = @{ mutato = $manifest.tools.mutato }
+        $manifestPath = Join-Path ${env:RUNNER_TEMP} "dotnet-tools.json"
+        $manifest | ConvertTo-Json -Depth 5 | Set-Content $manifestPath
+        dotnet tool restore --tool-manifest $manifestPath
+        if ($LASTEXITCODE -ne 0) {
+          exit $LASTEXITCODE
+        }
+        ./build.ps1 -Target ${env:MUTATION_TARGET} -SkipToolPackageRestore
 
     - name: Upload Mutation Report
       if: ${{ !cancelled() }}
