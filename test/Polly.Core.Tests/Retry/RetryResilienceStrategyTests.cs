@@ -554,6 +554,62 @@ public class RetryResilienceStrategyTests
         delays[1].ShouldBe(TimeSpan.FromMilliseconds(2));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RetryDelayGenerator_Asynchronous_ContinueOnCapturedContextRespected(bool continueOnCapturedContext)
+    {
+        // Arrange
+        var generatedDelay = new TaskCompletionSource<TimeSpan?>();
+        var capturedContext = new QueuedSynchronizationContext();
+        var attempts = new List<bool>();
+        var retries = new List<bool>();
+
+        _options.ShouldHandle = _ => PredicateResult.True();
+        _options.MaxRetryAttempts = 1;
+        _options.DelayGenerator = _ => new ValueTask<TimeSpan?>(generatedDelay.Task);
+        _options.OnRetry = _ =>
+        {
+            retries.Add(capturedContext.IsCurrent);
+            return default;
+        };
+
+        var sut = CreateSut();
+        var context = ResilienceContextPool.Shared.Get(continueOnCapturedContext, TestCancellation.Token);
+
+        // Act
+        var originalContext = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(capturedContext);
+
+        Task<string> executing;
+
+        try
+        {
+            executing = sut.ExecuteAsync(
+                _ =>
+                {
+                    attempts.Add(capturedContext.IsCurrent);
+                    return new ValueTask<string>("dummy");
+                },
+                context).AsTask();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(originalContext);
+        }
+
+        executing.IsCompleted.ShouldBeFalse();
+        generatedDelay.SetResult(TimeSpan.Zero);
+        capturedContext.RunPending();
+
+        await executing;
+        ResilienceContextPool.Shared.Return(context);
+
+        // Assert
+        retries.ShouldBe([continueOnCapturedContext]);
+        attempts.ShouldBe([true, continueOnCapturedContext]);
+    }
+
     private void SetupNoDelay() => _options.DelayGenerator = _ => new ValueTask<TimeSpan?>(TimeSpan.Zero);
 
     private async ValueTask<int> ExecuteAndAdvance(ResiliencePipeline<object> sut)
@@ -570,4 +626,32 @@ public class RetryResilienceStrategyTests
 
     private ResiliencePipeline<object> CreateSut(TimeProvider? timeProvider = null) =>
         new RetryResilienceStrategy<object>(_options, timeProvider ?? _timeProvider, _telemetry).AsPipeline();
+
+    private sealed class QueuedSynchronizationContext : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
+
+        public bool IsCurrent => ReferenceEquals(Current, this);
+
+        public override void Post(SendOrPostCallback d, object? state) => _pending.Enqueue((d, state));
+
+        public void RunPending()
+        {
+            var originalContext = Current;
+            SetSynchronizationContext(this);
+
+            try
+            {
+                while (_pending.Count > 0)
+                {
+                    var (callback, state) = _pending.Dequeue();
+                    callback(state);
+                }
+            }
+            finally
+            {
+                SetSynchronizationContext(originalContext);
+            }
+        }
+    }
 }
