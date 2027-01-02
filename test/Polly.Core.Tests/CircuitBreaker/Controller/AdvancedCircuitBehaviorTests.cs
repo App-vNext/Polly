@@ -22,7 +22,8 @@ public class AdvancedCircuitBehaviorTests
         int failureCount,
         bool expectedShouldBreak)
     {
-        _metrics.GetHealthInfo().Returns(new HealthInfo(throughput, failureRate, failureCount));
+        _metrics.IncrementFailure().Returns(new HealthInfo(throughput, failureRate, failureCount));
+        _metrics.ClearReceivedCalls();
 
         var behavior = new AdvancedCircuitBehavior(failureThreshold, minimumThruput, _metrics);
 
@@ -72,7 +73,7 @@ public class AdvancedCircuitBehaviorTests
     [InlineData(10, 0.2, 2)]
     [InlineData(11, 0.2, 3)]
     [InlineData(9, 0.1, 4)]
-    public void BehaviorProperties_ShouldReflectHealthInfoValues(
+    public void GetHealthInfo_ShouldReflectMetrics(
         int throughput,
         double failureRate,
         int failureCount)
@@ -83,8 +84,7 @@ public class AdvancedCircuitBehaviorTests
         _metrics.GetHealthInfo().Returns(new HealthInfo(throughput, failureRate, failureCount));
         var behavior = new AdvancedCircuitBehavior(anyFailureThreshold, anyMinimumThruput, _metrics);
 
-        behavior.FailureCount.ShouldBe(failureCount, "because the FailureCount should match the HealthInfo");
-        behavior.FailureRate.ShouldBe(failureRate, "because the FailureRate should match the HealthInfo");
+        behavior.GetHealthInfo().ShouldBe(new HealthInfo(throughput, failureRate, failureCount));
     }
 
     private AdvancedCircuitBehavior Create() =>

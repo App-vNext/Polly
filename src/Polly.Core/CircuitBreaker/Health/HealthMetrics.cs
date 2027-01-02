@@ -20,7 +20,11 @@ internal abstract class HealthMetrics
 
     public abstract void IncrementSuccess();
 
-    public abstract void IncrementFailure();
+    /// <summary>
+    /// Records a failure.
+    /// </summary>
+    /// <returns>The health information, including the recorded failure.</returns>
+    public abstract HealthInfo IncrementFailure();
 
     public abstract void Reset();
 

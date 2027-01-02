@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Polly.CircuitBreaker;
+using Polly.CircuitBreaker.Health;
 
 namespace Polly.Core.Tests.CircuitBreaker.Controller;
 
@@ -20,6 +21,60 @@ public class CircuitStateControllerTests
         controller.CircuitState.ShouldBe(CircuitState.Closed);
         controller.LastException.ShouldBeNull();
         controller.LastHandledOutcome.ShouldBeNull();
+    }
+
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, false, true)]
+    [InlineData(false, false, true, true)]
+    [Theory]
+    public async Task Ctor_ExecutorOnlyCreatedForCallbacks(bool onOpened, bool onClosed, bool onHalfOpened, bool expected)
+    {
+        // arrange
+        var context = ResilienceContextPool.Shared.Get(TestCancellation.Token);
+        var events = new List<string>();
+
+        _options.OnOpened = onOpened ? _ => Record("opened") : null;
+        _options.OnClosed = onClosed ? _ => Record("closed") : null;
+        _options.OnHalfOpened = onHalfOpened ? _ => Record("half-opened") : null;
+
+        using var controller = CreateController();
+
+        // act
+        await OpenCircuit(controller, Outcome.FromResult(0));
+        AdvanceTime(_options.BreakDuration);
+        await controller.OnActionPreExecuteAsync(context);
+        controller.CircuitState.ShouldBe(CircuitState.HalfOpen);
+        await controller.OnUnhandledOutcomeAsync(Outcome.FromResult(0), context);
+
+        // assert
+        controller.CircuitState.ShouldBe(CircuitState.Closed);
+        (GetExecutor(controller) is not null).ShouldBe(expected);
+
+        var expectedEvents = new List<string>();
+
+        if (onOpened)
+        {
+            expectedEvents.Add("opened");
+        }
+
+        if (onHalfOpened)
+        {
+            expectedEvents.Add("half-opened");
+        }
+
+        if (onClosed)
+        {
+            expectedEvents.Add("closed");
+        }
+
+        events.ShouldBe(expectedEvents);
+
+        ValueTask Record(string name)
+        {
+            events.Add(name);
+            return default;
+        }
     }
 
     [Fact]
@@ -499,8 +554,8 @@ public class CircuitStateControllerTests
         var utcNow = new DateTimeOffset(2023, 12, 12, 12, 34, 56, TimeSpan.Zero);
         _timeProvider.SetUtcNow(utcNow);
 
-        _circuitBehavior.FailureCount.Returns(1);
-        _circuitBehavior.FailureRate.Returns(0.5);
+        // The failure count and rate must both come from the first snapshot
+        _circuitBehavior.GetHealthInfo().Returns(new HealthInfo(2, 0.5, 1), new HealthInfo(4, 0.75, 3));
         _circuitBehavior.When(v => v.OnActionFailure(CircuitState.Closed, out Arg.Any<bool>()))
             .Do(x => x[1] = true);
 
@@ -686,6 +741,9 @@ public class CircuitStateControllerTests
         await task;
         task.IsCompleted.ShouldBeTrue();
     }
+
+    private static object? GetExecutor(CircuitStateController<int> controller) =>
+        controller.GetType().GetField("_executor", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(controller);
 
     private static DateTimeOffset? GetBlockedTill(CircuitStateController<int> controller) =>
         (DateTimeOffset?)controller.GetType().GetField("_blockedUntil", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(controller)!;

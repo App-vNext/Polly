@@ -37,6 +37,18 @@ public class SingleHealthMetricsTests
     }
 
     [Fact]
+    public void IncrementFailure_ReturnsHealthInfo()
+    {
+        var metrics = new SingleHealthMetrics(TimeSpan.FromMilliseconds(100), _timeProvider);
+
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(2, 0.5, 1));
+
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(100));
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(1, 1, 1));
+    }
+
+    [Fact]
     public void Reset_Ok()
     {
         var metrics = new SingleHealthMetrics(TimeSpan.FromMilliseconds(100), _timeProvider);

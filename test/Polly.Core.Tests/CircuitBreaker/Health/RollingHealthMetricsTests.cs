@@ -97,6 +97,67 @@ public class RollingHealthMetricsTests
         metrics.GetHealthInfo().Throughput.ShouldBe(0);
     }
 
+    [Fact]
+    public void IncrementFailure_ReturnsHealthInfo()
+    {
+        var metrics = Create();
+
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(2, 0.5, 1));
+
+        // Record the next failure in another window
+        _timeProvider.Advance(TimeSpan.FromSeconds(2));
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(3, 2 / 3d, 2));
+
+        // Expire only the first window
+        _timeProvider.Advance(TimeSpan.FromSeconds(8));
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(2, 1, 2));
+    }
+
+    [Fact]
+    public void IncrementFailure_MultipleWindowsExpired_OnlyIncludesNewFailure()
+    {
+        var metrics = Create();
+
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure();
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(2));
+
+        metrics.IncrementSuccess();
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(5, 0.4, 2));
+
+        // Expire both of the windows at the same time
+        _timeProvider.Advance(_samplingDuration);
+
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(1, 1, 1));
+    }
+
+    [Fact]
+    public void Reset_WithMultipleWindows_ClearsTotals()
+    {
+        var metrics = Create();
+
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure();
+        _timeProvider.Advance(TimeSpan.FromSeconds(2));
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure();
+
+        metrics.Reset();
+        metrics.GetHealthInfo().ShouldBe(new HealthInfo(0, 0, 0));
+
+        // The windows from before the reset must not be subtracted from the new totals
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure();
+        _timeProvider.Advance(TimeSpan.FromSeconds(9));
+        metrics.GetHealthInfo().ShouldBe(new HealthInfo(2, 0.5, 1));
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(1));
+        metrics.GetHealthInfo().ShouldBe(new HealthInfo(0, 0, 0));
+    }
+
     [InlineData(true)]
     [InlineData(false)]
     [Theory]

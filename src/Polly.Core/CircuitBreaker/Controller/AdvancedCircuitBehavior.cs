@@ -22,8 +22,7 @@ internal sealed class AdvancedCircuitBehavior : CircuitBehavior
         switch (currentState)
         {
             case CircuitState.Closed:
-                _metrics.IncrementFailure();
-                var info = _metrics.GetHealthInfo();
+                var info = _metrics.IncrementFailure();
                 shouldBreak = info.Throughput >= _minimumThroughput && info.FailureRate >= _failureRatio;
                 break;
 
@@ -44,7 +43,7 @@ internal sealed class AdvancedCircuitBehavior : CircuitBehavior
     }
 
     public override void OnCircuitClosed() => _metrics.Reset();
-    public override int FailureCount => _metrics.GetHealthInfo().FailureCount;
-    public override double FailureRate => _metrics.GetHealthInfo().FailureRate;
+
+    public override HealthInfo GetHealthInfo() => _metrics.GetHealthInfo();
 }
 

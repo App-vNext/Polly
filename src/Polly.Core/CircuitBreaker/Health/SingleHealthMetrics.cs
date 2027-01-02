@@ -22,10 +22,12 @@ internal sealed class SingleHealthMetrics : HealthMetrics
         _successes++;
     }
 
-    public override void IncrementFailure()
+    public override HealthInfo IncrementFailure()
     {
         TryReset();
         _failures++;
+
+        return HealthInfo.Create(_successes, _failures);
     }
 
     public override void Reset()
