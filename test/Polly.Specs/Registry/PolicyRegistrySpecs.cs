@@ -180,6 +180,24 @@ public class PolicyRegistrySpecs
     }
 
     [Fact]
+    public void Should_return_false_if_struct_policy_does_not_exist_TryGet()
+    {
+        string key = Guid.NewGuid().ToString();
+
+        _registry.TryGet<StructPolicy>(key, out var outPolicy).ShouldBeFalse();
+        outPolicy.ShouldBe(default);
+    }
+
+    [Fact]
+    public void Should_return_false_if_struct_policy_does_not_exist_TryRemove()
+    {
+        string key = Guid.NewGuid().ToString();
+
+        _registry.TryRemove<StructPolicy>(key, out var outPolicy).ShouldBeFalse();
+        outPolicy.ShouldBe(default);
+    }
+
+    [Fact]
     public void Should_be_able_to_retrieve_stored_PolicyTResult_using_TryGet()
     {
         Policy<ResultPrimitive> policy = Policy<ResultPrimitive>.HandleResult(ResultPrimitive.Fault).Retry();
@@ -402,8 +420,27 @@ public class PolicyRegistrySpecs
         _registry.Add(key, policy);
         _registry.Count.ShouldBe(1);
 
-        _registry.Remove(key);
+        _registry.Remove(key).ShouldBeTrue();
         _registry.Count.ShouldBe(0);
+
+        _registry.Remove(key).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Should_be_able_to_enumerate_policies_through_the_nongeneric_enumerator()
+    {
+        Policy policy = Policy.NoOp();
+        string key = Guid.NewGuid().ToString();
+
+        _registry.Add(key, policy);
+
+        IEnumerator enumerator = ((IEnumerable)_registry).GetEnumerator();
+
+        enumerator.MoveNext().ShouldBeTrue();
+        var entry = enumerator.Current.ShouldBeOfType<KeyValuePair<string, IsPolicy>>();
+        entry.Key.ShouldBe(key);
+        entry.Value.ShouldBeSameAs(policy);
+        enumerator.MoveNext().ShouldBeFalse();
     }
 
     [Fact]
@@ -463,4 +500,9 @@ public class PolicyRegistrySpecs
     }
 
     #endregion
+
+    private readonly struct StructPolicy : IsPolicy
+    {
+        public string PolicyKey => nameof(StructPolicy);
+    }
 }
