@@ -1,3 +1,6 @@
+#if NET
+using System.Runtime.CompilerServices;
+#endif
 using Polly.Telemetry;
 
 namespace Polly.Fallback;
@@ -17,6 +20,9 @@ internal sealed class FallbackResilienceStrategy<T> : ResilienceStrategy<T>
         _telemetry = telemetry;
     }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     protected internal override async ValueTask<Outcome<T>> ExecuteCore<TState>(Func<ResilienceContext, TState, ValueTask<Outcome<T>>> callback, ResilienceContext context, TState state)
     {
         Outcome<T> outcome;

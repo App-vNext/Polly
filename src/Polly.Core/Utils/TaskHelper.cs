@@ -5,6 +5,20 @@
 
 internal static class TaskHelper
 {
+    /// <summary>
+    /// Returns a <see cref="ValueTask{TResult}"/> that is not backed by a pooled object.
+    /// </summary>
+    /// <remarks>
+    /// The asynchronous methods used to execute a pipeline use pooled state machines, so the value tasks they return
+    /// must be consumed exactly once. Use this method for any that are handed out to code outside of this library.
+    /// </remarks>
+    public static ValueTask<TResult> Detach<TResult>(this ValueTask<TResult> task) =>
+#if NET
+        task.IsCompletedSuccessfully ? new(task.Result) : new(task.AsTask());
+#else
+        task;
+#endif
+
     public static TResult GetResult<TResult>(this ValueTask<TResult> task)
     {
         Debug.Assert(

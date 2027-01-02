@@ -1,3 +1,6 @@
+#if NET
+using System.Runtime.CompilerServices;
+#endif
 using Polly.Hedging.Controller;
 
 namespace Polly.Hedging.Utils;
@@ -41,6 +44,9 @@ internal sealed class HedgingExecutionContext<T> : IAsyncDisposable
 
     private bool ContinueOnCapturedContext => PrimaryContext!.ContinueOnCapturedContext;
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     public async ValueTask<ExecutionInfo<T>> LoadExecutionAsync<TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<T>>> primaryCallback,
         TState state)
@@ -93,6 +99,9 @@ internal sealed class HedgingExecutionContext<T> : IAsyncDisposable
         Reset();
     }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     public async ValueTask<TaskExecution<T>?> TryWaitForCompletedExecutionAsync(TimeSpan hedgingDelay)
     {
         // before doing anything expensive, let's check whether any existing task is already completed

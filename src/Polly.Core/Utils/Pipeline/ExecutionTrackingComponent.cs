@@ -1,4 +1,8 @@
-﻿namespace Polly.Utils.Pipeline;
+﻿#if NET
+using System.Runtime.CompilerServices;
+#endif
+
+namespace Polly.Utils.Pipeline;
 
 internal sealed class ExecutionTrackingComponent : PipelineComponent
 {
@@ -85,6 +89,9 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
     private static async ValueTask<Outcome<TResult>> FromExceptionAsync<TResult>(Exception exception) =>
         await Task.FromException<Outcome<TResult>>(exception).ConfigureAwait(false);
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     private async ValueTask<Outcome<TResult>> WaitForCompletionAsync<TResult>(ValueTask<Outcome<TResult>> task, bool continueOnCapturedContext)
     {
         try

@@ -1,4 +1,7 @@
-﻿using Polly.Telemetry;
+﻿#if NET
+using System.Runtime.CompilerServices;
+#endif
+using Polly.Telemetry;
 
 namespace Polly.Simmy.Fault;
 
@@ -19,6 +22,9 @@ internal sealed class ChaosFaultStrategy : ChaosStrategy
 
     public Func<FaultGeneratorArguments, ValueTask<Exception?>> FaultGenerator { get; }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     protected internal override async ValueTask<Outcome<TResult>> ExecuteCore<TResult, TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>> callback,
         ResilienceContext context,

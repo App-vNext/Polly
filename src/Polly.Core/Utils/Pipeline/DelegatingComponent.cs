@@ -10,6 +10,7 @@ internal sealed class DelegatingComponent : PipelineComponent
 {
     private readonly PipelineComponent _component;
     private readonly ResilienceStrategy? _strategy;
+    private bool _detach;
 
     public DelegatingComponent(PipelineComponent component)
     {
@@ -20,9 +21,28 @@ internal sealed class DelegatingComponent : PipelineComponent
         _strategy = (component as BridgeComponent)?.Strategy;
     }
 
-    public PipelineComponent? Next { get; set; }
+    public PipelineComponent? Next
+    {
+        get;
+        set
+        {
+            field = value;
+
+            // Only the built-in strategies are known to consume the result of the callback exactly once. Anything
+            // else, including a nested pipeline, could pass it to a custom strategy, so must not be given a pooled one.
+            _detach = _component is not BridgeComponentBase { IsBuiltInStrategy: true } && CanReturnPooledTask(value);
+        }
+    }
 
     public override ValueTask DisposeAsync() => default;
+
+    // Custom strategies do not use pooled state machines, and never receive a pooled task that they could return.
+    private static bool CanReturnPooledTask(PipelineComponent? component) => component switch
+    {
+        DelegatingComponent delegating => CanReturnPooledTask(delegating._component),
+        BridgeComponentBase bridge => bridge.IsBuiltInStrategy,
+        _ => true,
+    };
 
     [ExcludeFromCodeCoverage]
     internal override ValueTask<Outcome<TResult>> ExecuteCore<TResult, TState>(
@@ -91,27 +111,22 @@ internal sealed class DelegatingComponent : PipelineComponent
         ResilienceContext context,
         TState state)
     {
+        Func<ResilienceContext, (PipelineComponent? Next, Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>> Callback, TState State), ValueTask<Outcome<TResult>>> next = _detach
+            ? static (context, state) => ExecuteNext(state.Next!, state.Callback, context, state.State).Detach()
+            : static (context, state) => ExecuteNext(state.Next!, state.Callback, context, state.State);
+
         if (_strategy is not null)
         {
-            return _strategy.ExecuteCore(
-                static (context, state) => ExecuteNext(state.Next!, state.callback, context, state.state),
-                context,
-                (Next, callback, state));
+            return _strategy.ExecuteCore(next, context, (Next, callback, state));
         }
 
         // Generic strategies can be unwrapped when they handle the same type of result as the callback.
         if (_component is BridgeComponent<TResult> bridge)
         {
-            return bridge.Strategy.ExecuteCore(
-                static (context, state) => ExecuteNext(state.Next!, state.callback, context, state.state),
-                context,
-                (Next, callback, state));
+            return bridge.Strategy.ExecuteCore(next, context, (Next, callback, state));
         }
 
-        return _component.ExecuteCore(
-            static (context, state) => ExecuteNext(state.Next!, state.callback, context, state.state),
-            context,
-            (Next, callback, state));
+        return _component.ExecuteCore(next, context, (Next, callback, state));
     }
 
 #if NET
@@ -140,26 +155,21 @@ internal sealed class DelegatingComponent : PipelineComponent
 
     private ValueTask<Outcome<TResult>> ExecuteWrapped<TResult, TState>(ResilienceContext context, StateWrapper wrapper)
     {
+        Func<ResilienceContext, StateWrapper, ValueTask<Outcome<TResult>>> next = _detach
+            ? static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper).Detach()
+            : static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper);
+
         if (_strategy is not null)
         {
-            return _strategy.ExecuteCore(
-                static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper),
-                context,
-                wrapper);
+            return _strategy.ExecuteCore(next, context, wrapper);
         }
 
         if (_component is BridgeComponent<TResult> bridge)
         {
-            return bridge.Strategy.ExecuteCore(
-                static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper),
-                context,
-                wrapper);
+            return bridge.Strategy.ExecuteCore(next, context, wrapper);
         }
 
-        return _component.ExecuteCore(
-            static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper),
-            context,
-            wrapper);
+        return _component.ExecuteCore(next, context, wrapper);
     }
 
     private readonly record struct StateWrapper(PipelineComponent Next, object Callback, object State);
