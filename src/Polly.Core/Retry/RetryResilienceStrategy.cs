@@ -88,7 +88,7 @@ internal sealed class RetryResilienceStrategy<T> : ResilienceStrategy<T>
             {
                 var delayArgs = new RetryDelayGeneratorArguments<T>(context, outcome, attempt);
 
-                if (await DelayGenerator(delayArgs).ConfigureAwait(false) is TimeSpan newDelay && RetryHelper.IsValidDelay(newDelay))
+                if (await DelayGenerator(delayArgs).ConfigureAwait(context.ContinueOnCapturedContext) is TimeSpan newDelay && RetryHelper.IsValidDelay(newDelay))
                 {
                     delay = newDelay;
                 }
