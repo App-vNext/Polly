@@ -32,7 +32,7 @@ public partial class ResiliencePipeline
 
         InitializeAsyncContext<TResult>(context);
 
-        return Component.ExecuteCore(callback, context, state);
+        return Component.ExecuteCore(callback, context, state).Detach();
     }
 
     /// <summary>

@@ -1,3 +1,6 @@
+#if NET
+using System.Runtime.CompilerServices;
+#endif
 using Polly.Hedging.Utils;
 using Polly.Telemetry;
 
@@ -85,6 +88,9 @@ internal sealed class TaskExecution<T>
         }
     }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     public async ValueTask<bool> InitializeAsync<TState>(
         HedgedTaskType type,
         ResilienceContext primaryContext,
@@ -132,6 +138,9 @@ internal sealed class TaskExecution<T>
         return true;
     }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     private async ValueTask<(bool? EarlyReturn, Func<ValueTask<Outcome<T>>>? Action)> TryCreateSecondaryActionAsync<TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<T>>> primaryCallback,
         ResilienceContext primaryContext,
@@ -166,7 +175,7 @@ internal sealed class TaskExecution<T>
         Func<ResilienceContext, TState, ValueTask<Outcome<T>>> primaryCallback,
         ResilienceContext primaryContext,
         TState state,
-        int attempt) => new(primaryContext, Context, attempt, (context) => primaryCallback(context, state));
+        int attempt) => new(primaryContext, Context, attempt, (context) => primaryCallback(context, state).Detach());
 
     public async ValueTask ResetAsync()
     {

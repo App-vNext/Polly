@@ -1,4 +1,7 @@
-﻿using Polly.Telemetry;
+﻿#if NET
+using System.Runtime.CompilerServices;
+#endif
+using Polly.Telemetry;
 
 namespace Polly.Utils.Pipeline;
 
@@ -114,6 +117,9 @@ internal sealed class CompositeComponent : PipelineComponent
         }
     }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     private async ValueTask<Outcome<TResult>> ExecuteCoreWithTelemetry<TResult, TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>> callback,
         ResilienceContext context,

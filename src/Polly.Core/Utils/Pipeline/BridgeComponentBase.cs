@@ -4,6 +4,8 @@ internal abstract class BridgeComponentBase(object strategy) : PipelineComponent
 {
     private readonly object _strategy = strategy;
 
+    public bool IsBuiltInStrategy { get; } = strategy.GetType().Assembly == typeof(BridgeComponentBase).Assembly;
+
     public override ValueTask DisposeAsync()
     {
         if (_strategy is IAsyncDisposable asyncDisposable)

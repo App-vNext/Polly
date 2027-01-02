@@ -1,4 +1,7 @@
-﻿using Polly.Telemetry;
+﻿#if NET
+using System.Runtime.CompilerServices;
+#endif
+using Polly.Telemetry;
 
 namespace Polly.Simmy.Outcomes;
 
@@ -16,6 +19,9 @@ internal sealed class ChaosOutcomeStrategy<T> : ChaosStrategy<T>
         _outcomeGenerator = options.OutcomeGenerator!;
     }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     protected internal override async ValueTask<Outcome<T>> ExecuteCore<TState>(Func<ResilienceContext, TState, ValueTask<Outcome<T>>> callback, ResilienceContext context, TState state)
     {
         try

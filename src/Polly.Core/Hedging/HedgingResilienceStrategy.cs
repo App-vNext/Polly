@@ -1,3 +1,6 @@
+#if NET
+using System.Runtime.CompilerServices;
+#endif
 using Polly.Hedging.Utils;
 using Polly.Telemetry;
 using Polly.Utils;
@@ -31,6 +34,9 @@ internal sealed class HedgingResilienceStrategy<T> : ResilienceStrategy<T>
 
     public HedgingHandler<T> HedgingHandler { get; }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     protected internal override async ValueTask<Outcome<T>> ExecuteCore<TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<T>>> callback,
         ResilienceContext context,

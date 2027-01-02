@@ -1,3 +1,6 @@
+#if NET
+using System.Runtime.CompilerServices;
+#endif
 using Polly.Telemetry;
 
 namespace Polly.Retry;
@@ -43,6 +46,9 @@ internal sealed class RetryResilienceStrategy<T> : ResilienceStrategy<T>
 
     public Func<OnRetryArguments<T>, ValueTask>? OnRetry { get; }
 
+#if NET
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+#endif
     protected internal override async ValueTask<Outcome<T>> ExecuteCore<TState>(Func<ResilienceContext, TState, ValueTask<Outcome<T>>> callback, ResilienceContext context, TState state)
     {
         double retryState = 0;
