@@ -1,6 +1,4 @@
-﻿using System.Runtime.ExceptionServices;
-
-namespace Polly.Utils.Pipeline;
+﻿namespace Polly.Utils.Pipeline;
 
 internal sealed class ExecutionTrackingComponent : PipelineComponent
 {
@@ -42,7 +40,7 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
 #pragma warning restore CA1031
         {
             Interlocked.Decrement(ref _pendingExecutions);
-            return ThrowAsync<TResult>(ExceptionDispatchInfo.Capture(ex));
+            return FromExceptionAsync<TResult>(ex);
         }
 
         // Avoid the overhead of an async state machine when the execution completed synchronously.
@@ -79,14 +77,10 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
         await Component.DisposeAsync().ConfigureAwait(false);
     }
 
-#pragma warning disable CS1998 // Async method lacks 'await' operators and will run synchronously
-    // Exceptions are always surfaced through the returned task, never thrown to the caller directly.
-    private static async ValueTask<Outcome<TResult>> ThrowAsync<TResult>(ExceptionDispatchInfo exception)
-    {
-        exception.Throw();
-        return default;
-    }
-#pragma warning restore CS1998
+    // Exceptions are always surfaced through the returned task, never thrown to the caller directly. The task
+    // is awaited, rather than returned as-is, so that an OperationCanceledException results in a canceled task.
+    private static async ValueTask<Outcome<TResult>> FromExceptionAsync<TResult>(Exception exception) =>
+        await Task.FromException<Outcome<TResult>>(exception).ConfigureAwait(false);
 
     private async ValueTask<Outcome<TResult>> WaitForCompletionAsync<TResult>(ValueTask<Outcome<TResult>> task, bool continueOnCapturedContext)
     {
