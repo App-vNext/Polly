@@ -19,21 +19,41 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
 
     public bool HasPendingExecutions => Volatile.Read(ref _pendingExecutions) > 0;
 
-    internal override async ValueTask<Outcome<TResult>> ExecuteCore<TResult, TState>(
+    internal override ValueTask<Outcome<TResult>> ExecuteCore<TResult, TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>> callback,
         ResilienceContext context,
         TState state)
     {
         Interlocked.Increment(ref _pendingExecutions);
 
+        Outcome<TResult> outcome;
+
         try
         {
-            return await Component.ExecuteCore(callback, context, state).ConfigureAwait(context.ContinueOnCapturedContext);
+            // Avoid the generic virtual method dispatch for the common case of a pipeline built by a builder.
+            var task = Component is CompositeComponent composite
+                ? composite.ExecuteCore(callback, context, state)
+                : Component.ExecuteCore(callback, context, state);
+
+            if (!task.IsCompletedSuccessfully)
+            {
+                return WaitForCompletionAsync(task, context.ContinueOnCapturedContext);
+            }
+
+            // Avoid the overhead of an async state machine when the execution completed synchronously. The result is consumed
+            // while the execution is still tracked as it could be owned by a strategy that is disposed of once it is not.
+            outcome = task.Result;
         }
-        finally
+#pragma warning disable CA1031 // Do not catch general exception types
+        catch (Exception ex)
+#pragma warning restore CA1031
         {
             Interlocked.Decrement(ref _pendingExecutions);
+            return FromExceptionAsync<TResult>(ex);
         }
+
+        Interlocked.Decrement(ref _pendingExecutions);
+        return new(outcome);
     }
 
     public override async ValueTask DisposeAsync()
@@ -58,5 +78,22 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
         }
 
         await Component.DisposeAsync().ConfigureAwait(false);
+    }
+
+    // Exceptions are always surfaced through the returned task, never thrown to the caller directly. The task
+    // is awaited, rather than returned as-is, so that an OperationCanceledException results in a canceled task.
+    private static async ValueTask<Outcome<TResult>> FromExceptionAsync<TResult>(Exception exception) =>
+        await Task.FromException<Outcome<TResult>>(exception).ConfigureAwait(false);
+
+    private async ValueTask<Outcome<TResult>> WaitForCompletionAsync<TResult>(ValueTask<Outcome<TResult>> task, bool continueOnCapturedContext)
+    {
+        try
+        {
+            return await task.ConfigureAwait(continueOnCapturedContext);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _pendingExecutions);
+        }
     }
 }

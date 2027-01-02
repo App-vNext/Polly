@@ -76,6 +76,12 @@ internal sealed class DelegatingComponent : PipelineComponent
             return bridge.Strategy.ExecuteCore(callback, context, state);
         }
 
+        // The same applies to a generic strategy that handles the same type of result as the callback.
+        if (next is BridgeComponent<TResult> genericBridge)
+        {
+            return genericBridge.Strategy.ExecuteCore(callback, context, state);
+        }
+
         return next.ExecuteCore(callback, context, state);
     }
 
@@ -88,6 +94,15 @@ internal sealed class DelegatingComponent : PipelineComponent
         if (_strategy is not null)
         {
             return _strategy.ExecuteCore(
+                static (context, state) => ExecuteNext(state.Next!, state.callback, context, state.state),
+                context,
+                (Next, callback, state));
+        }
+
+        // Generic strategies can be unwrapped when they handle the same type of result as the callback.
+        if (_component is BridgeComponent<TResult> bridge)
+        {
+            return bridge.Strategy.ExecuteCore(
                 static (context, state) => ExecuteNext(state.Next!, state.callback, context, state.state),
                 context,
                 (Next, callback, state));
@@ -107,30 +122,44 @@ internal sealed class DelegatingComponent : PipelineComponent
     internal ValueTask<Outcome<TResult>> ExecuteComponentAot<TResult, TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>> callback,
         ResilienceContext context,
-        TState state)
+        TState state) => ExecuteWrapped<TResult, TState>(context, new StateWrapper(Next!, callback, state!));
+
+    private static ValueTask<Outcome<TResult>> ExecuteNextWrapped<TResult, TState>(ResilienceContext context, StateWrapper wrapper)
+    {
+        // Pass the state on to the next delegating component as-is, so that it is only
+        // boxed once for the whole pipeline instead of once for each of its components.
+        if (wrapper.Next is DelegatingComponent delegating && !context.CancellationToken.IsCancellationRequested)
+        {
+            return delegating.ExecuteWrapped<TResult, TState>(context, wrapper with { Next = delegating.Next! });
+        }
+
+        var callback = (Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>>)wrapper.Callback;
+        var state = (TState)wrapper.State;
+        return ExecuteNext(wrapper.Next, callback, context, state);
+    }
+
+    private ValueTask<Outcome<TResult>> ExecuteWrapped<TResult, TState>(ResilienceContext context, StateWrapper wrapper)
     {
         if (_strategy is not null)
         {
             return _strategy.ExecuteCore(
-                static (context, wrapper) =>
-                {
-                    var callback = (Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>>)wrapper.Callback;
-                    var state = (TState)wrapper.State;
-                    return ExecuteNext(wrapper.Next, callback, context, state);
-                },
+                static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper),
                 context,
-                new StateWrapper(Next!, callback, state!));
+                wrapper);
+        }
+
+        if (_component is BridgeComponent<TResult> bridge)
+        {
+            return bridge.Strategy.ExecuteCore(
+                static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper),
+                context,
+                wrapper);
         }
 
         return _component.ExecuteCore(
-            static (context, wrapper) =>
-            {
-                var callback = (Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>>)wrapper.Callback;
-                var state = (TState)wrapper.State;
-                return ExecuteNext(wrapper.Next, callback, context, state);
-            },
+            static (context, wrapper) => ExecuteNextWrapped<TResult, TState>(context, wrapper),
             context,
-            new StateWrapper(Next!, callback, state!));
+            wrapper);
     }
 
     private readonly record struct StateWrapper(PipelineComponent Next, object Callback, object State);
