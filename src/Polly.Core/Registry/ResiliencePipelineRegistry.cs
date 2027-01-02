@@ -102,7 +102,8 @@ public sealed partial class ResiliencePipelineRegistry<TKey> : ResiliencePipelin
 
         EnsureNotDisposed();
 
-        return GetOrAddPipeline(key, (builder, _) => configure(builder));
+        // Check for an existing pipeline first to avoid allocating the adapter for the callback.
+        return _pipelines.TryGetValue(key, out var pipeline) ? pipeline : GetOrAddPipeline(key, IgnoreContext(configure));
     }
 
     /// <summary>
@@ -165,7 +166,9 @@ public sealed partial class ResiliencePipelineRegistry<TKey> : ResiliencePipelin
 
         EnsureNotDisposed();
 
-        return GetOrAddPipeline<TResult>(key, (builder, _) => configure(builder));
+        // Check for an existing pipeline first to avoid allocating the adapter for the callback.
+        var registry = GetGenericRegistry<TResult>();
+        return registry.TryGetExisting(key, out var pipeline) ? pipeline : registry.GetOrAdd(key, IgnoreContext(configure));
     }
 
     /// <summary>
@@ -262,6 +265,11 @@ public sealed partial class ResiliencePipelineRegistry<TKey> : ResiliencePipelin
             await ((IAsyncDisposable)kv.Value).DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    // This is a separate method so that the closure is only allocated when it is called.
+    private static Action<TBuilder, ConfigureBuilderContext<TKey>> IgnoreContext<TBuilder>(Action<TBuilder> configure)
+        where TBuilder : ResiliencePipelineBuilderBase
+        => (builder, _) => configure(builder);
 
     private GenericRegistry<TResult> GetGenericRegistry<TResult>()
     {

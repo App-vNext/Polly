@@ -173,9 +173,21 @@ internal sealed class HedgingExecutionContext<T> : IAsyncDisposable
         {
             1 => _executingTasks[0].ExecutionTaskSafe!,
             2 => Task.WhenAny(_executingTasks[0].ExecutionTaskSafe!, _executingTasks[1].ExecutionTaskSafe!),
-            _ => Task.WhenAny(_executingTasks.Select(v => v.ExecutionTaskSafe!))
+            _ => Task.WhenAny(GetExecutingTasks())
         };
 #pragma warning restore S109 // Magic numbers should not be used
+    }
+
+    private Task[] GetExecutingTasks()
+    {
+        var tasks = new Task[_executingTasks.Count];
+
+        for (var i = 0; i < tasks.Length; i++)
+        {
+            tasks[i] = _executingTasks[i].ExecutionTaskSafe!;
+        }
+
+        return tasks;
     }
 
     private TaskExecution<T>? TryRemoveExecutedTask()

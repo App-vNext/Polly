@@ -376,6 +376,47 @@ public class ResiliencePipelineRegistryTests
     }
 
     [Fact]
+    public void GetOrAddPipeline_BuilderRegistered_UsesCallback()
+    {
+        var id = new StrategyId(typeof(string), "A");
+
+        using var registry = CreateRegistry();
+        registry.TryAddBuilder(id, (_, _) => throw new InvalidOperationException()).ShouldBeTrue();
+        registry.TryAddBuilder<string>(id, (_, _) => throw new InvalidOperationException()).ShouldBeTrue();
+
+        var pipeline = registry.GetOrAddPipeline(id, builder => builder.AddTimeout(TimeSpan.FromSeconds(1)));
+        var genericPipeline = registry.GetOrAddPipeline<string>(id, builder => builder.AddTimeout(TimeSpan.FromSeconds(1)));
+
+        registry.GetOrAddPipeline(id, _ => throw new InvalidOperationException()).ShouldBeSameAs(pipeline);
+        registry.GetOrAddPipeline<string>(id, _ => throw new InvalidOperationException()).ShouldBeSameAs(genericPipeline);
+    }
+
+#if NET
+    [Fact]
+    public void GetOrAddPipeline_ExistingPipeline_DoesNotAllocate()
+    {
+        var id = new StrategyId(typeof(string), "A");
+        Action<ResiliencePipelineBuilder> configure = static _ => { };
+        Action<ResiliencePipelineBuilder<string>> configureGeneric = static _ => { };
+
+        using var registry = new ResiliencePipelineRegistry<StrategyId>();
+        GetPipelines();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        GetPipelines();
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        (after - before).ShouldBe(0);
+
+        void GetPipelines()
+        {
+            registry.GetOrAddPipeline(id, configure);
+            registry.GetOrAddPipeline(id, configureGeneric);
+        }
+    }
+#endif
+
+    [Fact]
     public void GetOrAddPipeline_EnsureCorrectComponents()
     {
         var id = new StrategyId(typeof(string), "A");
