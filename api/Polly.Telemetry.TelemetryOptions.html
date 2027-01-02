@@ -295,7 +295,7 @@ public ILoggerFactory LoggerFactory { get; set; }</code></pre>
 
   <h3 id="Polly_Telemetry_TelemetryOptions_ResultFormatter" data-uid="Polly.Telemetry.TelemetryOptions.ResultFormatter">
     <span dir="auto">ResultFormatter</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Extensions/Telemetry/TelemetryOptions.cs/#L69"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Extensions/Telemetry/TelemetryOptions.cs/#L72"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the result formatter.</p>
@@ -322,6 +322,9 @@ This property is required.</p>
 
 
 
+  <h4 class="section" id="Polly_Telemetry_TelemetryOptions_ResultFormatter_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The formatter is only invoked for events that are logged, i.e. when the logger is enabled for the severity of the event.</p>
+</div>
 
 
 
@@ -330,7 +333,7 @@ This property is required.</p>
 
   <h3 id="Polly_Telemetry_TelemetryOptions_SeverityProvider" data-uid="Polly.Telemetry.TelemetryOptions.SeverityProvider">
     <span dir="auto">SeverityProvider</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Extensions/Telemetry/TelemetryOptions.cs/#L82"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/App-vNext/Polly/blob/main/src/Polly.Extensions/Telemetry/TelemetryOptions.cs/#L85"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the resilience event severity provider that allows customizing the severity of resilience events.</p>
