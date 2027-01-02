@@ -19,6 +19,7 @@ public class PolicyKeyAsyncSpecs
         var policyAsInterfaceAfterWithPolicyKey = policyAsInterface.WithPolicyKey(Guid.NewGuid().ToString());
 
         policyAsInterfaceAfterWithPolicyKey.ShouldBeAssignableTo<IAsyncPolicy>();
+        policyAsInterfaceAfterWithPolicyKey.ShouldBeSameAs(policyAsInterface);
     }
 
     [Fact]

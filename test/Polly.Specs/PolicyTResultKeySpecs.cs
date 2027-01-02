@@ -19,6 +19,7 @@ public class PolicyTResultKeySpecs
         var policyAsInterfaceAfterWithPolicyKey = policyAsInterface.WithPolicyKey(Guid.NewGuid().ToString());
 
         policyAsInterfaceAfterWithPolicyKey.ShouldBeAssignableTo<ISyncPolicy<int>>();
+        policyAsInterfaceAfterWithPolicyKey.ShouldBeSameAs(policyAsInterface);
     }
 
     [Fact]

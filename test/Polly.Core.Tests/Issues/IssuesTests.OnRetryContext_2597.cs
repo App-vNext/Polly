@@ -15,6 +15,7 @@ public partial class IssuesTests
             .AddRetry(new()
             {
                 MaxRetryAttempts = 2,
+                Delay = TimeSpan.Zero,
                 OnRetry = (args) =>
                 {
                     args.Context.Properties.TryGetValue(key, out var actualValue).ShouldBeTrue();

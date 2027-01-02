@@ -119,7 +119,7 @@ public class ExecutionTrackingComponentTests
 
         for (int i = 0; i < 10; i++)
         {
-            allTasks.Add(Task.Run(() => pipeline.Execute(() => { }), TestCancellation.Token));
+            allTasks.Add(Task.Factory.StartNew(() => pipeline.Execute(() => { }), TestCancellation.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default));
         }
 
         while (tasks.Count != 10)
