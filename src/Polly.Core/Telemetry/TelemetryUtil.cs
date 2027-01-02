@@ -49,9 +49,11 @@ internal static class TelemetryUtil
         Outcome<TResult> outcome,
         ExecutionAttemptArguments args)
     {
-        if (telemetry.Enabled)
+        if (!telemetry.Enabled)
         {
-            telemetry.Report(resilienceEvent, context, outcome, args);
+            return;
         }
+
+        telemetry.Report(resilienceEvent, context, outcome, args);
     }
 }

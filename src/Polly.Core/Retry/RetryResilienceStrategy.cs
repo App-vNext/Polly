@@ -127,10 +127,12 @@ internal sealed class RetryResilienceStrategy<T> : ResilienceStrategy<T>
                 return Outcome.FromException<T>(e);
             }
 
-            if (incrementAttempts)
+            if (!incrementAttempts)
             {
-                attempt++;
+                continue;
             }
+
+            attempt++;
         }
     }
 
