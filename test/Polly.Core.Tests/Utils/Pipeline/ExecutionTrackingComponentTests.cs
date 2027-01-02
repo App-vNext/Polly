@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.Time.Testing;
+﻿using System.Threading.Tasks.Sources;
+using Microsoft.Extensions.Time.Testing;
+using Polly.Utils;
 using Polly.Utils.Pipeline;
 
 namespace Polly.Core.Tests.Utils.Pipeline;
@@ -217,11 +219,86 @@ public class ExecutionTrackingComponentTests
         (await Assert.ThrowsAnyAsync<Exception>(() => execution)).ShouldBeSameAs(exception);
     }
 
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task ExecuteCore_CompletedValueTaskSource_ConsumedWhileTracked(bool failure)
+    {
+        await using var inner = new ValueTaskSourceComponent(failure);
+        await using var component = new ExecutionTrackingComponent(inner, _timeProvider);
+        var context = ResilienceContextPool.Shared.Get(TestCancellation.Token);
+
+        inner.OnConsumed = () => component.HasPendingExecutions.ShouldBeTrue();
+
+        var execution = component.ExecuteCore(static (_, state) => Outcome.FromResultAsValueTask(state), context, "dummy");
+
+        execution.IsCompleted.ShouldBeTrue();
+        inner.Consumed.ShouldBeTrue();
+        component.HasPendingExecutions.ShouldBeFalse();
+
+        // The result must still be available after the component that created it is disposed
+        await component.DisposeAsync();
+
+        if (failure)
+        {
+#pragma warning disable S5034 // "ValueTask" should be consumed correctly
+            await Assert.ThrowsAsync<InvalidOperationException>(() => execution.AsTask());
+#pragma warning restore S5034 // "ValueTask" should be consumed correctly
+        }
+        else
+        {
+            (await execution).Result.ShouldBe("dummy");
+        }
+    }
+
     private CompositeComponent CreateComposite(PipelineComponent component) =>
         (CompositeComponent)PipelineComponentFactory.CreateComposite(
             [component],
             new Polly.Telemetry.ResilienceStrategyTelemetry(new("name", "instance", "strategy"), null),
             _timeProvider);
+
+    // Returns completed tasks that are backed by a source owned by the component
+    private sealed class ValueTaskSourceComponent(bool failure) : PipelineComponent
+    {
+        private readonly bool _failure = failure;
+        private bool _disposed;
+
+        public Action? OnConsumed { get; set; }
+
+        public bool Consumed { get; private set; }
+
+        public override ValueTask DisposeAsync()
+        {
+            _disposed = true;
+            return default;
+        }
+
+        internal override ValueTask<Outcome<TResult>> ExecuteCore<TResult, TState>(
+            Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>> callback,
+            ResilienceContext context,
+            TState state) => new(new Source<TResult>(this, callback(context, state).GetResult()), 0);
+
+        private sealed class Source<TResult>(ValueTaskSourceComponent component, Outcome<TResult> outcome) : IValueTaskSource<Outcome<TResult>>
+        {
+            public Outcome<TResult> GetResult(short token)
+            {
+                if (component._disposed)
+                {
+                    throw new ObjectDisposedException(nameof(ValueTaskSourceComponent));
+                }
+
+                component.Consumed = true;
+                component.OnConsumed?.Invoke();
+                return component._failure ? throw new InvalidOperationException() : outcome;
+            }
+
+            public ValueTaskSourceStatus GetStatus(short token) =>
+                component._failure ? ValueTaskSourceStatus.Faulted : ValueTaskSourceStatus.Succeeded;
+
+            public void OnCompleted(Action<object?> continuation, object? state, short token, ValueTaskSourceOnCompletedFlags flags) =>
+                throw new NotSupportedException();
+        }
+    }
 
     private class Inner : PipelineComponent
     {

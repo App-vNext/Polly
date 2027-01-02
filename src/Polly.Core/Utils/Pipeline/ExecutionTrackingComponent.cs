@@ -26,14 +26,23 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
     {
         Interlocked.Increment(ref _pendingExecutions);
 
-        ValueTask<Outcome<TResult>> task;
+        Outcome<TResult> outcome;
 
         try
         {
             // Avoid the generic virtual method dispatch for the common case of a pipeline built by a builder.
-            task = Component is CompositeComponent composite
+            var task = Component is CompositeComponent composite
                 ? composite.ExecuteCore(callback, context, state)
                 : Component.ExecuteCore(callback, context, state);
+
+            if (!task.IsCompletedSuccessfully)
+            {
+                return WaitForCompletionAsync(task, context.ContinueOnCapturedContext);
+            }
+
+            // Avoid the overhead of an async state machine when the execution completed synchronously. The result is consumed
+            // while the execution is still tracked as it could be owned by a strategy that is disposed of once it is not.
+            outcome = task.Result;
         }
 #pragma warning disable CA1031 // Do not catch general exception types
         catch (Exception ex)
@@ -43,14 +52,8 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
             return FromExceptionAsync<TResult>(ex);
         }
 
-        // Avoid the overhead of an async state machine when the execution completed synchronously.
-        if (task.IsCompleted)
-        {
-            Interlocked.Decrement(ref _pendingExecutions);
-            return task;
-        }
-
-        return WaitForCompletionAsync(task, context.ContinueOnCapturedContext);
+        Interlocked.Decrement(ref _pendingExecutions);
+        return new(outcome);
     }
 
     public override async ValueTask DisposeAsync()
