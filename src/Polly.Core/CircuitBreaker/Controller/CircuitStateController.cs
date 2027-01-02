@@ -12,7 +12,7 @@ internal sealed class CircuitStateController<T> : IDisposable
 #else
     private readonly object _lock = new();
 #endif
-    private readonly ScheduledTaskExecutor _executor = new();
+    private readonly ScheduledTaskExecutor? _executor;
     private readonly Func<OnCircuitOpenedArguments<T>, ValueTask>? _onOpened;
     private readonly Func<OnCircuitClosedArguments<T>, ValueTask>? _onClosed;
     private readonly Func<OnCircuitHalfOpenedArguments, ValueTask>? _onHalfOpen;
@@ -48,6 +48,13 @@ internal sealed class CircuitStateController<T> : IDisposable
         _timeProvider = timeProvider;
         _telemetry = telemetry;
         _breakDurationGenerator = breakDurationGenerator;
+
+        // The executor is only used to run the callbacks, so do not
+        // start its background processing if there are none to run.
+        if (onOpened is not null || onClosed is not null || onHalfOpen is not null)
+        {
+            _executor = new();
+        }
     }
 
     public CircuitState CircuitState
@@ -252,7 +259,7 @@ internal sealed class CircuitStateController<T> : IDisposable
 
     public void Dispose()
     {
-        _executor.Dispose();
+        _executor?.Dispose();
         _disposed = true;
     }
 
@@ -308,7 +315,7 @@ internal sealed class CircuitStateController<T> : IDisposable
 
             if (_onClosed is not null)
             {
-                return _executor.ScheduleTask(() => _onClosed(args).AsTask());
+                return _executor!.ScheduleTask(() => _onClosed(args).AsTask());
             }
         }
 
@@ -351,9 +358,11 @@ internal sealed class CircuitStateController<T> : IDisposable
 
         if (_breakDurationGenerator is not null)
         {
+            var health = _behavior.GetHealthInfo();
+
 #pragma warning disable CA2012
 #pragma warning disable S1226
-            breakDuration = _breakDurationGenerator(new(_behavior.FailureRate, _behavior.FailureCount, context, _halfOpenAttempts)).GetAwaiter().GetResult();
+            breakDuration = _breakDurationGenerator(new(health.FailureRate, health.FailureCount, context, _halfOpenAttempts)).GetAwaiter().GetResult();
 #pragma warning restore S1226
 #pragma warning restore CA2012
         }
@@ -366,7 +375,7 @@ internal sealed class CircuitStateController<T> : IDisposable
 
         if (_onOpened is not null)
         {
-            return _executor.ScheduleTask(() => _onOpened(args).AsTask());
+            return _executor!.ScheduleTask(() => _onOpened(args).AsTask());
         }
 
         return Task.CompletedTask;
@@ -374,7 +383,7 @@ internal sealed class CircuitStateController<T> : IDisposable
 
     private Task ScheduleHalfOpenTask(ResilienceContext context)
     {
-        return _executor.ScheduleTask(() => _onHalfOpen!(new OnCircuitHalfOpenedArguments(context)).AsTask());
+        return _executor!.ScheduleTask(() => _onHalfOpen!(new OnCircuitHalfOpenedArguments(context)).AsTask());
     }
 }
 
