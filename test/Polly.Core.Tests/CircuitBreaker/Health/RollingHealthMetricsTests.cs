@@ -115,6 +115,26 @@ public class RollingHealthMetricsTests
     }
 
     [Fact]
+    public void IncrementFailure_MultipleWindowsExpired_OnlyIncludesNewFailure()
+    {
+        var metrics = Create();
+
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure();
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(2));
+
+        metrics.IncrementSuccess();
+        metrics.IncrementSuccess();
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(5, 0.4, 2));
+
+        // Expire both of the windows at the same time
+        _timeProvider.Advance(_samplingDuration);
+
+        metrics.IncrementFailure().ShouldBe(new HealthInfo(1, 1, 1));
+    }
+
+    [Fact]
     public void Reset_WithMultipleWindows_ClearsTotals()
     {
         var metrics = Create();

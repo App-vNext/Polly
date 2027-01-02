@@ -554,7 +554,8 @@ public class CircuitStateControllerTests
         var utcNow = new DateTimeOffset(2023, 12, 12, 12, 34, 56, TimeSpan.Zero);
         _timeProvider.SetUtcNow(utcNow);
 
-        _circuitBehavior.GetHealthInfo().Returns(new HealthInfo(2, 0.5, 1));
+        // The failure count and rate must both come from the first snapshot
+        _circuitBehavior.GetHealthInfo().Returns(new HealthInfo(2, 0.5, 1), new HealthInfo(4, 0.75, 3));
         _circuitBehavior.When(v => v.OnActionFailure(CircuitState.Closed, out Arg.Any<bool>()))
             .Do(x => x[1] = true);
 
