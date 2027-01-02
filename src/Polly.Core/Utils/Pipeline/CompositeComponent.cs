@@ -103,6 +103,11 @@ internal sealed class CompositeComponent : PipelineComponent
             // Single non-generic strategy, skip the bridge and its generic virtual method dispatch.
             return bridge.Strategy.ExecuteCore(callback, context, state);
         }
+        else if (FirstComponent is BridgeComponent<TResult> genericBridge)
+        {
+            // Single generic strategy that handles the same type of result as the callback, skip the bridge.
+            return genericBridge.Strategy.ExecuteCore(callback, context, state);
+        }
         else
         {
             return FirstComponent.ExecuteCore(callback, context, state);

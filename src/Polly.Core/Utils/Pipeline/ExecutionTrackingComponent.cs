@@ -1,4 +1,6 @@
-﻿namespace Polly.Utils.Pipeline;
+﻿using System.Runtime.ExceptionServices;
+
+namespace Polly.Utils.Pipeline;
 
 internal sealed class ExecutionTrackingComponent : PipelineComponent
 {
@@ -19,21 +21,38 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
 
     public bool HasPendingExecutions => Volatile.Read(ref _pendingExecutions) > 0;
 
-    internal override async ValueTask<Outcome<TResult>> ExecuteCore<TResult, TState>(
+    internal override ValueTask<Outcome<TResult>> ExecuteCore<TResult, TState>(
         Func<ResilienceContext, TState, ValueTask<Outcome<TResult>>> callback,
         ResilienceContext context,
         TState state)
     {
         Interlocked.Increment(ref _pendingExecutions);
 
+        ValueTask<Outcome<TResult>> task;
+
         try
         {
-            return await Component.ExecuteCore(callback, context, state).ConfigureAwait(context.ContinueOnCapturedContext);
+            // Avoid the generic virtual method dispatch for the common case of a pipeline built by a builder.
+            task = Component is CompositeComponent composite
+                ? composite.ExecuteCore(callback, context, state)
+                : Component.ExecuteCore(callback, context, state);
         }
-        finally
+#pragma warning disable CA1031 // Do not catch general exception types
+        catch (Exception ex)
+#pragma warning restore CA1031
         {
             Interlocked.Decrement(ref _pendingExecutions);
+            return ThrowAsync<TResult>(ExceptionDispatchInfo.Capture(ex));
         }
+
+        // Avoid the overhead of an async state machine when the execution completed synchronously.
+        if (task.IsCompleted)
+        {
+            Interlocked.Decrement(ref _pendingExecutions);
+            return task;
+        }
+
+        return WaitForCompletionAsync(task, context.ContinueOnCapturedContext);
     }
 
     public override async ValueTask DisposeAsync()
@@ -58,5 +77,26 @@ internal sealed class ExecutionTrackingComponent : PipelineComponent
         }
 
         await Component.DisposeAsync().ConfigureAwait(false);
+    }
+
+#pragma warning disable CS1998 // Async method lacks 'await' operators and will run synchronously
+    // Exceptions are always surfaced through the returned task, never thrown to the caller directly.
+    private static async ValueTask<Outcome<TResult>> ThrowAsync<TResult>(ExceptionDispatchInfo exception)
+    {
+        exception.Throw();
+        return default;
+    }
+#pragma warning restore CS1998
+
+    private async ValueTask<Outcome<TResult>> WaitForCompletionAsync<TResult>(ValueTask<Outcome<TResult>> task, bool continueOnCapturedContext)
+    {
+        try
+        {
+            return await task.ConfigureAwait(continueOnCapturedContext);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _pendingExecutions);
+        }
     }
 }

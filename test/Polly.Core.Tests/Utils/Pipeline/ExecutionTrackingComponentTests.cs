@@ -148,6 +148,81 @@ public class ExecutionTrackingComponentTests
         await Task.WhenAll(allTasks);
     }
 
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task ExecuteCore_Asynchronous_TrackedUntilCompleted(bool failure)
+    {
+        var source = new TaskCompletionSource<Outcome<string>>();
+        await using var inner = new Inner();
+        await using var component = new ExecutionTrackingComponent(inner, _timeProvider);
+        var context = ResilienceContextPool.Shared.Get(TestCancellation.Token);
+
+        var execution = component.ExecuteCore(static (_, state) => new ValueTask<Outcome<string>>(state), context, source.Task).AsTask();
+
+        execution.IsCompleted.ShouldBeFalse();
+        component.HasPendingExecutions.ShouldBeTrue();
+
+        if (failure)
+        {
+            source.SetException(new InvalidOperationException());
+            await Should.ThrowAsync<InvalidOperationException>(() => execution);
+        }
+        else
+        {
+            source.SetResult(Outcome.FromResult("dummy"));
+            (await execution).Result.ShouldBe("dummy");
+        }
+
+        component.HasPendingExecutions.ShouldBeFalse();
+    }
+
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task ExecuteCore_Synchronous_Completed(bool composite)
+    {
+        await using var inner = new Inner();
+        await using var component = new ExecutionTrackingComponent(composite ? CreateComposite(inner) : inner, _timeProvider);
+        var context = ResilienceContextPool.Shared.Get(TestCancellation.Token);
+        var pending = false;
+
+        inner.OnExecute = () => pending = component.HasPendingExecutions;
+
+        var execution = component.ExecuteCore(static (_, state) => Outcome.FromResultAsValueTask(state), context, "dummy");
+
+        execution.IsCompleted.ShouldBeTrue();
+        (await execution).Result.ShouldBe("dummy");
+        pending.ShouldBeTrue();
+        component.HasPendingExecutions.ShouldBeFalse();
+    }
+
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task ExecuteCore_ThrowsSynchronously_ExceptionReturnedInTask(bool canceled)
+    {
+        Exception exception = canceled ? new OperationCanceledException() : new InvalidOperationException();
+
+        await using var component = new ExecutionTrackingComponent(PipelineComponent.Empty, _timeProvider);
+        var context = ResilienceContextPool.Shared.Get(TestCancellation.Token);
+
+        // The exception must not be thrown until the task is awaited
+        var execution = component.ExecuteCore<string, Exception>(static (_, state) => throw state, context, exception).AsTask();
+
+        execution.IsCanceled.ShouldBe(canceled);
+        execution.IsFaulted.ShouldBe(!canceled);
+        component.HasPendingExecutions.ShouldBeFalse();
+
+        (await Assert.ThrowsAnyAsync<Exception>(() => execution)).ShouldBeSameAs(exception);
+    }
+
+    private CompositeComponent CreateComposite(PipelineComponent component) =>
+        (CompositeComponent)PipelineComponentFactory.CreateComposite(
+            [component],
+            new Polly.Telemetry.ResilienceStrategyTelemetry(new("name", "instance", "strategy"), null),
+            _timeProvider);
+
     private class Inner : PipelineComponent
     {
         public bool Disposed { get; private set; }
