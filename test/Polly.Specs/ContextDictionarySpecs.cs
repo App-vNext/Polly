@@ -56,6 +56,7 @@ public static class ContextDictionarySpecs
 
         dictionary.Add("one", 1);
         dictionary["two"] = 2;
+        dictionary["two"].ShouldBe(2);
 
         dictionary.Contains("one").ShouldBeTrue();
         dictionary.Keys.Cast<object>().ShouldContain("two");

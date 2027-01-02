@@ -281,7 +281,7 @@ public class WaitAndRetrySpecs : IDisposable
     {
         var policy = Policy
             .Handle<DivideByZeroException>(_ => true)
-            .WaitAndRetryAsync([TimeSpan.FromSeconds(1)]);
+            .WaitAndRetryAsync([TimeSpan.FromMilliseconds(1)]);
 
         await Should.NotThrowAsync(() => policy.RaiseExceptionAsync<DivideByZeroException>());
     }
@@ -303,7 +303,7 @@ public class WaitAndRetrySpecs : IDisposable
         var policy = Policy
             .Handle<DivideByZeroException>(_ => true)
             .Or<ArgumentException>(_ => true)
-            .WaitAndRetryAsync([TimeSpan.FromSeconds(1)]);
+            .WaitAndRetryAsync([TimeSpan.FromMilliseconds(1)]);
 
         await Should.NotThrowAsync(() => policy.RaiseExceptionAsync<ArgumentException>());
     }

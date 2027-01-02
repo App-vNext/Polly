@@ -1,0 +1,27 @@
+{
+  "$schema": "https://mutato.dev/schema/v1/config.json",
+  "thresholds": {
+    "high": 100
+  },
+  "ignore-methods": [
+    "*Exception.ctor",
+    "AddError",
+    "ConfigureAwait",
+    "Dispose",
+    "LogError",
+    "Debug.Assert",
+    "LogInformation"
+  ],
+  // The equivalent of Stryker.NET's ignore-mutations of [block, statement].
+  "exclude-operators": [
+    "block-removal",
+    "call-removal",
+    "assignment-removal",
+    "guard-removal"
+  ],
+  // Stryker.NET negates every if condition. mutato only forces a bare bool condition
+  // (if (token.IsCancellationRequested)) of an if with no else when this is turned on.
+  "operators": [
+    "bare-if-conditions"
+  ]
+}
