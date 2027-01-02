@@ -136,6 +136,30 @@ public class PooledValueTaskTests
         // Both the outer and the inner strategy retry once
         attempts.ShouldBe(4);
     }
+
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task CustomStrategy_FollowedByCustomStrategy_CallbackResultIsNotDetached(bool aot)
+    {
+        var source = new SingleUseSource<Outcome<string>>();
+        var context = ResilienceContextPool.Shared.Get(TestCancellation.Token);
+
+        await using var component = new BridgeComponent(new PassthroughStrategy());
+        await using var next = new BridgeComponent(new PassthroughStrategy());
+        await using var delegating = new DelegatingComponent(component) { Next = next };
+
+        // Custom strategies do not return pooled tasks, so there is no need to pay the cost of detaching them
+        var expected = new ValueTask<Outcome<string>>(source, source.Version);
+        var actual = aot
+            ? delegating.ExecuteComponentAot(static (_, state) => state, context, expected)
+            : delegating.ExecuteComponent(static (_, state) => state, context, expected);
+
+        actual.Equals(expected).ShouldBeTrue();
+
+        source.SetResult(Outcome.FromResult("result"));
+        (await actual).Result.ShouldBe("result");
+    }
 #endif
 
     [Fact]
@@ -175,7 +199,7 @@ public class PooledValueTaskTests
     [Theory]
     public async Task Detach_CanBeConsumedMultipleTimes(bool completed)
     {
-        var source = new SingleUseSource();
+        var source = new SingleUseSource<int>();
 
         if (completed)
         {
@@ -196,9 +220,13 @@ public class PooledValueTaskTests
     }
 
     [Fact]
+    public void Detach_Completed_DoesNotCreateTask() =>
+        new ValueTask<int>(42).Detach().Equals(new ValueTask<int>(42)).ShouldBeTrue();
+
+    [Fact]
     public async Task Detach_Exception_Propagated()
     {
-        var source = new SingleUseSource();
+        var source = new SingleUseSource<int>();
         source.SetException(new InvalidOperationException());
 
         var task = new ValueTask<int>(source, source.Version).Detach().AsTask();
@@ -243,17 +271,17 @@ public class PooledValueTaskTests
     }
 
     // Like a pooled state machine, the source cannot be used again once the result is consumed
-    private sealed class SingleUseSource : IValueTaskSource<int>
+    private sealed class SingleUseSource<T> : IValueTaskSource<T>
     {
-        private ManualResetValueTaskSourceCore<int> _core = new() { RunContinuationsAsynchronously = true };
+        private ManualResetValueTaskSourceCore<T> _core = new() { RunContinuationsAsynchronously = true };
 
         public short Version => _core.Version;
 
-        public void SetResult(int result) => _core.SetResult(result);
+        public void SetResult(T result) => _core.SetResult(result);
 
         public void SetException(Exception exception) => _core.SetException(exception);
 
-        public int GetResult(short token)
+        public T GetResult(short token)
         {
             try
             {
