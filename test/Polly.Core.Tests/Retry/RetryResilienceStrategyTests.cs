@@ -560,8 +560,8 @@ public class RetryResilienceStrategyTests
     public async Task RetryDelayGenerator_Asynchronous_ContinueOnCapturedContextRespected(bool continueOnCapturedContext)
     {
         // Arrange
-        var generatedDelay = new TaskCompletionSource<TimeSpan?>();
-        var capturedContext = new QueuedSynchronizationContext();
+        var generatedDelay = new TaskCompletionSource<TimeSpan?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var capturedContext = new ThreadPoolSynchronizationContext();
         var attempts = new List<bool>();
         var retries = new List<bool>();
 
@@ -600,7 +600,6 @@ public class RetryResilienceStrategyTests
 
         executing.IsCompleted.ShouldBeFalse();
         generatedDelay.SetResult(TimeSpan.Zero);
-        capturedContext.RunPending();
 
         await executing;
         ResilienceContextPool.Shared.Return(context);
@@ -627,31 +626,25 @@ public class RetryResilienceStrategyTests
     private ResiliencePipeline<object> CreateSut(TimeProvider? timeProvider = null) =>
         new RetryResilienceStrategy<object>(_options, timeProvider ?? _timeProvider, _telemetry).AsPipeline();
 
-    private sealed class QueuedSynchronizationContext : SynchronizationContext
+    // Runs the callbacks on the thread pool, rather than queuing them for the test to run, so
+    // that the execution always completes regardless of which thread the callbacks are posted from.
+    private sealed class ThreadPoolSynchronizationContext : SynchronizationContext
     {
-        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
-
         public bool IsCurrent => ReferenceEquals(Current, this);
 
-        public override void Post(SendOrPostCallback d, object? state) => _pending.Enqueue((d, state));
-
-        public void RunPending()
+        public override void Post(SendOrPostCallback d, object? state) => ThreadPool.QueueUserWorkItem(_ =>
         {
             var originalContext = Current;
             SetSynchronizationContext(this);
 
             try
             {
-                while (_pending.Count > 0)
-                {
-                    var (callback, state) = _pending.Dequeue();
-                    callback(state);
-                }
+                d(state);
             }
             finally
             {
                 SetSynchronizationContext(originalContext);
             }
-        }
+        });
     }
 }
