@@ -5,6 +5,7 @@ namespace Polly.Telemetry;
 
 #pragma warning disable S107 // Methods should not have too many parameters
 
+// The caller is responsible for checking whether the log level is enabled.
 [ExcludeFromCodeCoverage]
 internal static partial class Log
 {
@@ -22,7 +23,8 @@ internal static partial class Log
                 SourceWithStrategy + Separator +
                 OperationKey + Separator +
                 Result,
-        EventName = "ResilienceEvent")]
+        EventName = "ResilienceEvent",
+        SkipEnabledCheck = true)]
     public static partial void ResilienceEvent(
         this ILogger logger,
         LogLevel logLevel,
@@ -39,7 +41,8 @@ internal static partial class Log
         Message = "Resilience pipeline executing. " +
         SourceWithoutStrategy + Separator +
         OperationKey,
-        EventName = "StrategyExecuting")]
+        EventName = "StrategyExecuting",
+        SkipEnabledCheck = true)]
     public static partial void PipelineExecuting(
         this ILogger logger,
         LogLevel logLevel,
@@ -54,7 +57,8 @@ internal static partial class Log
             OperationKey + Separator +
             Result + Separator +
             ExecutionTime,
-        EventName = "StrategyExecuted")]
+        EventName = "StrategyExecuted",
+        SkipEnabledCheck = true)]
     public static partial void PipelineExecuted(
         this ILogger logger,
         LogLevel logLevel,
@@ -74,7 +78,8 @@ internal static partial class Log
                 "Handled: '{Handled}', " +
                 "Attempt: '{Attempt}', " +
                 ExecutionTime,
-        EventName = "ExecutionAttempt")]
+        EventName = "ExecutionAttempt",
+        SkipEnabledCheck = true)]
     public static partial void ExecutionAttempt(
         this ILogger logger,
         LogLevel level,

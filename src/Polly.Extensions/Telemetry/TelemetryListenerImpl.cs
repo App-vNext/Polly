@@ -161,8 +161,15 @@ internal sealed class TelemetryListenerImpl : TelemetryListener
 
     private void LogEvent<TResult, TArgs>(in TelemetryEventArguments<TResult, TArgs> args, ResilienceEventSeverity severity)
     {
-        var result = GetResult(args.Context, args.Outcome);
         var level = severity.AsLogLevel();
+
+        // Avoid formatting the result (and boxing it) for events that will not be logged.
+        if (!_logger.IsEnabled(level))
+        {
+            return;
+        }
+
+        var result = GetResult(args.Context, args.Outcome);
         var pipelineName = args.Source.PipelineName.GetValueOrPlaceholder();
         var pipelineInstanceName = args.Source.PipelineInstanceName.GetValueOrPlaceholder();
         var strategyName = args.Source.StrategyName.GetValueOrPlaceholder();
