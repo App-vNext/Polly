@@ -62,6 +62,9 @@ public class TelemetryOptions
     /// <summary>
     /// Gets or sets the result formatter.
     /// </summary>
+    /// <remarks>
+    /// The formatter is only invoked for events that are logged, i.e. when the logger is enabled for the severity of the event.
+    /// </remarks>
     /// <value>
     /// The default value is a formatter that returns a status code for HTTP based responses and the result as-is for all other result types.
     /// This property is required.

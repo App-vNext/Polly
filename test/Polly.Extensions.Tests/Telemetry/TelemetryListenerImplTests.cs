@@ -157,6 +157,29 @@ public class TelemetryListenerImplTests : IDisposable
         messages[0].LogLevel.ShouldBe(LogLevel.Warning);
     }
 
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public void WriteEvent_ResultOnlyFormattedWhenLogged(bool enabled)
+    {
+        var formatted = 0;
+        var outcome = Outcome.FromResult<object>("result");
+        var telemetry = Create(configure: options => options.ResultFormatter = (_, result) =>
+        {
+            formatted++;
+            return result;
+        });
+
+        _logger.Enabled = enabled;
+
+        ReportEvent(telemetry, outcome);
+        ReportEvent(telemetry, outcome, arg: new ExecutionAttemptArguments(4, TimeSpan.FromMilliseconds(123), true));
+        ReportEvent(telemetry, outcome, arg: new PipelineExecutedArguments(TimeSpan.FromMilliseconds(123)));
+
+        formatted.ShouldBe(enabled ? 3 : 0);
+        _logger.GetRecords().Count().ShouldBe(enabled ? 3 : 0);
+    }
+
     [Fact]
     public void WriteExecutionAttempt_NotEnabled_EnsureNotLogged()
     {
