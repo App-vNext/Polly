@@ -167,6 +167,42 @@ public class HedgingExecutionContextTests : IDisposable
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task TryWaitForCompletedExecutionAsync_MoreThanTwoExecutions_ReturnsCompletedExecution(int completed)
+    {
+        _maxAttempts = 4;
+
+        var context = Create();
+        context.Initialize(_resilienceContext);
+
+        var delays = Enumerable.Range(0, _maxAttempts)
+            .Select(i => i == completed ? TimeSpan.FromMinutes(1) : TimeSpan.FromHours(1))
+            .ToArray();
+
+        ConfigureSecondaryTasks([.. delays.Skip(1)]);
+
+        for (int i = 0; i < _maxAttempts; i++)
+        {
+            (await LoadExecutionAsync(context, delays[0])).Loaded.ShouldBeTrue();
+        }
+
+        var task = context.TryWaitForCompletedExecutionAsync(System.Threading.Timeout.InfiniteTimeSpan).AsTask();
+        task.IsCompleted.ShouldBeFalse();
+
+        _timeProvider.Advance(TimeSpan.FromMinutes(1));
+
+        (await task).ShouldBeSameAs(context.Tasks[completed]);
+
+        // Let the remaining executions complete
+        _timeProvider.Advance(TimeSpan.FromHours(1));
+        context.Tasks[completed].AcceptOutcome();
+        await context.DisposeAsync();
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task TryWaitForCompletedExecutionAsync_HedgedExecution_DelayFiresFirst_ReturnsNull(bool continueOnCapturedContext)

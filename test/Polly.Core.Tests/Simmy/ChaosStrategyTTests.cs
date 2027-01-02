@@ -168,5 +168,115 @@ public class ChaosStrategyTTests
         _injectionRateGeneratorExecuted.ShouldBeFalse();
     }
 
+    [InlineData(true, 1, true)]
+    [InlineData(true, 0, false)]
+    [InlineData(false, 1, false)]
+    [Theory]
+    public async Task Should_wait_for_asynchronous_generators(bool enabled, double injectionRate, bool shouldBeInjected)
+    {
+        var enabledSource = new TaskCompletionSource<bool>();
+        var injectionRateSource = new TaskCompletionSource<double>();
+
+        _options.EnabledGenerator = (_) => new ValueTask<bool>(enabledSource.Task);
+        _options.InjectionRateGenerator = (_) => new ValueTask<double>(injectionRateSource.Task);
+        _options.Randomizer = () => 0.5;
+
+        var sut = CreateSut();
+        sut.OnExecute = (_, _) => { _wasChaosUnleashed = true; return Task.CompletedTask; };
+
+        var task = sut.AsPipeline().ExecuteAsync((_) => new ValueTask<int>(42), TestCancellation.Token).AsTask();
+
+        task.IsCompleted.ShouldBeFalse();
+        enabledSource.SetResult(enabled);
+
+        if (enabled)
+        {
+            task.IsCompleted.ShouldBeFalse();
+            _wasChaosUnleashed.ShouldBeFalse();
+        }
+
+        injectionRateSource.SetResult(injectionRate);
+
+        (await task).ShouldBe(42);
+        _wasChaosUnleashed.ShouldBe(shouldBeInjected);
+    }
+
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task Should_propagate_exception_from_asynchronous_generator(bool enabledGeneratorThrows)
+    {
+        var exception = new InvalidOperationException();
+        var enabledSource = new TaskCompletionSource<bool>();
+        var injectionRateSource = new TaskCompletionSource<double>();
+
+        _options.EnabledGenerator = (_) => new ValueTask<bool>(enabledSource.Task);
+        _options.InjectionRateGenerator = (_) => new ValueTask<double>(injectionRateSource.Task);
+
+        var sut = CreateSut();
+        sut.OnExecute = (_, _) => { _wasChaosUnleashed = true; return Task.CompletedTask; };
+
+        var task = sut.AsPipeline().ExecuteAsync((_) => new ValueTask<int>(42), TestCancellation.Token).AsTask();
+
+        task.IsCompleted.ShouldBeFalse();
+
+        if (enabledGeneratorThrows)
+        {
+            enabledSource.SetException(exception);
+        }
+        else
+        {
+            enabledSource.SetResult(true);
+            injectionRateSource.SetException(exception);
+        }
+
+        (await Should.ThrowAsync<InvalidOperationException>(() => task)).ShouldBeSameAs(exception);
+        _wasChaosUnleashed.ShouldBeFalse();
+    }
+
+    [InlineData(true)]
+    [InlineData(false)]
+    [Theory]
+    public async Task Should_not_inject_chaos_when_it_was_cancelled_while_waiting_for_asynchronous_generator(bool cancelEnabledGenerator)
+    {
+        using var cts = new CancellationTokenSource();
+        var enabledSource = new TaskCompletionSource<bool>();
+        var injectionRateSource = new TaskCompletionSource<double>();
+
+        _options.EnabledGenerator = (_) => new ValueTask<bool>(enabledSource.Task);
+        _options.InjectionRateGenerator = (_) =>
+        {
+            _injectionRateGeneratorExecuted = true;
+            return new ValueTask<double>(injectionRateSource.Task);
+        };
+
+        var sut = CreateSut();
+        sut.OnExecute = (_, _) => { _wasChaosUnleashed = true; return Task.CompletedTask; };
+
+        var task = sut.AsPipeline().ExecuteAsync((_) => new ValueTask<int>(42), cts.Token).AsTask();
+
+        if (!cancelEnabledGenerator)
+        {
+            enabledSource.SetResult(true);
+        }
+
+        task.IsCompleted.ShouldBeFalse();
+        cts.Cancel();
+
+        if (cancelEnabledGenerator)
+        {
+            enabledSource.SetResult(true);
+        }
+        else
+        {
+            injectionRateSource.SetResult(1);
+        }
+
+        await Should.ThrowAsync<OperationCanceledException>(() => task);
+
+        _wasChaosUnleashed.ShouldBeFalse();
+        _injectionRateGeneratorExecuted.ShouldBe(!cancelEnabledGenerator);
+    }
+
     private TestChaosStrategy<int> CreateSut() => new(_options);
 }

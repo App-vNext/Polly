@@ -46,6 +46,8 @@ public sealed partial class ResiliencePipelineRegistry<TKey> : ResiliencePipelin
             return false;
         }
 
+        public bool TryGetExisting(TKey key, [NotNullWhen(true)] out ResiliencePipeline<TResult>? pipeline) => _pipelines.TryGetValue(key, out pipeline);
+
         public ResiliencePipeline<TResult> GetOrAdd(TKey key, Action<ResiliencePipelineBuilder<TResult>, ConfigureBuilderContext<TKey>> configure)
         {
             if (_pipelines.TryGetValue(key, out var pipeline))
